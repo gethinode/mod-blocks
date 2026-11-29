@@ -1,3 +1,13 @@
+// Select the navbar's separator at the color-mode boundary so a nested
+// light preview can resolve its own standard border.
+:where([data-bs-theme="dark"]) {
+    --preview-frame-border-color: var(--bs-secondary-bg);
+}
+
+:where([data-bs-theme="light"]) {
+    --preview-frame-border-color: initial;
+}
+
 section.preview {
     // Remove container padding for desktop previews
     &.container-fluid {
@@ -230,7 +240,7 @@ section.preview {
         max-width: 100%;
         max-height: 100%;
         overflow: hidden;
-        border: var(--bs-border-width) var(--bs-border-style) var(--bs-border-color);
+        border: var(--bs-border-width) var(--bs-border-style) var(--preview-frame-border-color, var(--bs-border-color));
         border-radius: $theme-border-radius;
 
         > .preview-iframe {
