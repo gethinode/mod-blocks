@@ -533,7 +533,7 @@
         </div>
     {{- end }}
     {{/* Tab content with iframes */}}
-    <div class="tab-content preview-content bg-body-tertiary border width-100{{ if $window }} preview-window-viewport{{ end }}{{ if and $controlsBelow $hasHeading (not $itemTabs) }} mt-3{{ end }}"{{ if $sharedPanel }} id="{{ $id }}-items-panel" role="tabpanel" aria-labelledby="{{ $id }}-item-0-tab"{{ end }} data-desktop-responsive="{{ $args.desktopResponsive }}" data-devices="{{ delimit $devices " " }}"{{ if not $controls }} data-controls="false"{{ end }}{{ if ne $args.activation "load" }} data-activation="{{ $args.activation }}"{{ end }}{{ if $window }} data-frame="window"{{ end }}{{ if and $args.mobileStatic (not $staticBelow) }} data-mobile-static="true"{{ end }}{{ with $staticBelow }} data-static-below="{{ . }}"{{ end }}{{ with $staticMaxHeight }} data-static-max-height="{{ . }}"{{ end }} data-load-timeout="{{ $args.loadTimeout }}"{{ with $ready }} data-ready-message="{{ . }}"{{ end }}{{ with $themeMessage }} data-theme-message="{{ . }}"{{ end }}>
+    <div class="tab-content preview-content bg-body-tertiary{{ if $window }} border{{ end }} width-100{{ if $window }} preview-window-viewport{{ end }}{{ if and $controlsBelow $hasHeading (not $itemTabs) }} mt-3{{ end }}"{{ if $sharedPanel }} id="{{ $id }}-items-panel" role="tabpanel" aria-labelledby="{{ $id }}-item-0-tab"{{ end }} data-desktop-responsive="{{ $args.desktopResponsive }}" data-devices="{{ delimit $devices " " }}"{{ if not $controls }} data-controls="false"{{ end }}{{ if ne $args.activation "load" }} data-activation="{{ $args.activation }}"{{ end }}{{ if $window }} data-frame="window"{{ end }}{{ if and $args.mobileStatic (not $staticBelow) }} data-mobile-static="true"{{ end }}{{ with $staticBelow }} data-static-below="{{ . }}"{{ end }}{{ with $staticMaxHeight }} data-static-max-height="{{ . }}"{{ end }} data-load-timeout="{{ $args.loadTimeout }}"{{ with $ready }} data-ready-message="{{ . }}"{{ end }}{{ with $themeMessage }} data-theme-message="{{ . }}"{{ end }}>
         {{- range $index, $device := $devices -}}
             {{- $isActive := eq $device $defaultDevice -}}
             <div class="tab-pane fade{{ if $isActive }} show active{{ end }}"
@@ -544,6 +544,9 @@
                          renders in Bookshop live editing; with click activation no view does. The script
                          sets src from data-src when a view is shown, and with click activation only
                          after the poster button is pressed. */}}
+                    {{- if not $window }}
+                    <div class="preview-frame{{ if $showFallback }} d-none{{ end }}">
+                    {{- end }}
                     <iframe data-src="{{ $url }}"{{ if $guarded }} srcdoc=""{{ end }}{{ if and $isActive (not $click) (not $visible) (not $static) (not $themeMessage) (or $controls $live) }} src="{{ $url }}"{{ end }}
                         class="preview-iframe preview-{{ $device }}{{ if $showFallback }} d-none{{ end }}"
                         title="{{ $frameTitle }}"{{ if $ready }} inert{{ end }}
@@ -552,6 +555,9 @@
                         sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-storage-access-by-user-activation"
                         referrerpolicy="no-referrer-when-downgrade">
                     </iframe>
+                    {{- if not $window }}
+                    </div>
+                    {{- end }}
                     {{- if and (or $click $ready $visible $static) (not $showFallback) }}
                         {{/* The poster of the view, else the desktop poster, else a plain background. With
                              items, each item gets an image of its own poster, else of the block poster,

@@ -343,8 +343,8 @@ test('preview: caption_placement below keeps the caption strip and adds no toolt
   assert.doesNotMatch(html, /data-preview-tooltip|data-bs-title/)
 })
 
-// Byte compatibility: without the new arguments, the block renders exactly what the template
-// at PREVIEW_BASE_REF rendered. Set PREVIEW_BASE_REF to a git ref, such as origin/main, to run it.
+// Compare the base markup byte for byte apart from the regular frame shell
+// and the panel border utility it replaces. Window markup is compared directly.
 const BASE_REF = process.env.PREVIEW_BASE_REF
 const COMPAT = {
   url: { url: '/a/' },
@@ -367,7 +367,15 @@ for (const [name, block] of Object.entries(COMPAT)) {
       const before = renderPreview(block)
       assert.equal(current.error, null, current.logs.filter(line => /ERROR/.test(line)).join('\n'))
       assert.equal(before.error, null, before.logs.filter(line => /ERROR/.test(line)).join('\n'))
-      assert.equal(current.output, before.output)
+      const unwrapped = current.output.replace(/<div class="preview-frame(?: d-none)?">\s*(<iframe\b[^>]*>\s*<\/iframe>)\s*<\/div>/g, '$1')
+      if (block.frame === 'window') {
+        assert.equal(current.output, before.output)
+      } else {
+        const panel = 'class="tab-content preview-content bg-body-tertiary'
+        const prior = before.output.replace(panel + ' border width-100', panel + ' width-100')
+        assert.notEqual(unwrapped, current.output, 'regular iframe has a frame shell')
+        assert.equal(unwrapped, prior)
+      }
     } finally {
       renderer.write({ 'layouts/_partials/assets/preview.html': files['layouts/_partials/assets/preview.html'] })
     }

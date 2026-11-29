@@ -1101,12 +1101,20 @@
         }
         iframe.style.setProperty('--preview-scale', scale)
 
+        const scaledWidth = `${width * scale}px`
+        const scaledHeight = `${(parseFloat(iframe.style.height) || height) * scale}px`
+        const frame = iframe.parentElement
+        if (frame?.classList.contains('preview-frame')) {
+          frame.style.width = scaledWidth
+          frame.style.height = scaledHeight
+        }
+
         // Cover the scaled iframe with its poster
         const pane = iframe.closest('.tab-pane')
         const poster = pane && pane.querySelector('.preview-poster')
         if (poster) {
-          poster.style.width = `${width * scale}px`
-          poster.style.height = `${(parseFloat(iframe.style.height) || height) * scale}px`
+          poster.style.width = scaledWidth
+          poster.style.height = scaledHeight
         }
       })
     })

@@ -442,13 +442,24 @@ function buildCustomFadeSite () {
   return hugo('public-fade', ['--config', `hugo.toml,${file}`, '--themesDir', themes])
 }
 
-// Compile the real Sass input used by a consumer with square global UI corners.
-// A CSS custom property cannot exercise the producer's Sass radius dependency.
+// Exercise a real theme that customizes its corner radius and Bootstrap colors.
+// Normal-priority utilities expose any conflicting component-specific colors.
 function buildZeroRadiusSite () {
   const themes = path.join(tmp, 'themes-zero')
   const scss = path.join(themes, 'preview-square', 'assets', 'scss', 'theme')
   fs.mkdirSync(scss, { recursive: true })
-  fs.writeFileSync(path.join(scss, '_variables.scss'), '$theme-border-radius: 0;\n')
+  fs.writeFileSync(path.join(scss, '_variables.scss'), [
+    '$theme-border-radius: 0;',
+    '$enable-important-utilities: false;',
+    '$body-tertiary-bg: #e3edef;',
+    '$body-tertiary-bg-dark: #263849;',
+    '$dark-bg-subtle-dark: #352b41;',
+    '$border-width: 2px;',
+    '$border-color: #475b6e;',
+    '$border-color-dark: #86b9ec;',
+    '$border-color-translucent-dark: rgba(235, 101, 91, .38);',
+    ''
+  ].join('\n'))
   const shell = process.platform === 'win32'
   const config = spawnSync('hugo', ['config', '-s', 'exampleSite', '--format', 'json'], { encoding: 'utf8', shell, timeout: 120000 })
   assert.equal(config.status, 0, `hugo config failed:\n${config.error || ''}${config.stderr}`)
@@ -1121,7 +1132,7 @@ const POSTER_BOXES = `(() => {
     poster: box(poster),
     image: image ? box(image) : null,
     fit: image ? getComputedStyle(image).objectFit + ' ' + getComputedStyle(image).objectPosition : null,
-    radius: [style.borderTopLeftRadius, getComputedStyle(iframe).borderTopLeftRadius],
+    radius: [style.borderTopLeftRadius, getComputedStyle(iframe.closest('.preview-frame') || iframe).borderTopLeftRadius],
     background: style.backgroundColor,
     buttonOnTop: document.elementFromPoint(button.left + button.width / 2, button.top + button.height / 2) === poster.querySelector('.preview-activate')
   }
@@ -1484,7 +1495,7 @@ const READY_STATE = `(() => {
     state: pane.dataset.previewState || null,
     busy: pane.getAttribute('aria-busy'),
     inert: iframe.inert,
-    iframe: shows(iframe),
+    iframe: shows(iframe) && shows(iframe.closest('.preview-frame') || iframe),
     poster: shows(pane.querySelector('.preview-poster')),
     hasPoster: !!pane.querySelector('.preview-poster'),
     waiting: shows(status) ? status.innerText.trim() : null,
@@ -1731,19 +1742,19 @@ for (const mode of ['light', 'dark']) {
 }
 
 // Makes the shown view ready with a message from its own frame, pauses the
-// transitions that starts on its iframe and poster, and samples them halfway
-// through the iframe fade and after it.
+// transitions that start on its frame and poster, and samples them halfway
+// through the frame fade and after it.
 const READY_FADE = `(() => {
   const pane = [...document.querySelectorAll('section.preview .preview-content > .tab-pane')].find(el => el.offsetParent)
-  const iframe = pane.querySelector('iframe')
+  const frame = pane.querySelector('.preview-frame') || pane.querySelector('iframe')
   const poster = pane.querySelector('.preview-poster')
   ${fakeAck('current')}
-  const styles = [getComputedStyle(iframe), getComputedStyle(poster)]
+  const styles = [getComputedStyle(frame), getComputedStyle(poster)]
   styles.forEach(style => void style.opacity)
-  const transitions = [...iframe.getAnimations(), ...poster.getAnimations()].filter(animation => animation.transitionProperty)
+  const transitions = [...frame.getAnimations(), ...poster.getAnimations()].filter(animation => animation.transitionProperty)
   transitions.forEach(animation => animation.pause())
   const now = () => [Number(styles[0].opacity).toFixed(2), Number(styles[1].opacity).toFixed(2), styles[1].visibility]
-  const fade = iframe.getAnimations().find(animation => animation.transitionProperty === 'opacity')
+  const fade = frame.getAnimations().find(animation => animation.transitionProperty === 'opacity')
   if (!fade) return { transitions: transitions.map(animation => animation.transitionProperty), now: now() }
   const { delay, duration } = fade.effect.getComputedTiming()
   const sample = at => { transitions.forEach(animation => { animation.currentTime = at }); return now() }
@@ -2810,6 +2821,84 @@ test('Sass zero UI radius preserves legacy frame none square style', { skip }, a
   }finally{await page.close()}
 })
 
+
+function readPreviewTokens (root, nested) {
+  document.documentElement.dataset.bsTheme = root
+  const preview = document.querySelector('section.preview')
+  if (nested) preview.dataset.bsTheme = nested
+  else preview.removeAttribute('data-bs-theme')
+
+  const panel = preview.querySelector('.preview-content')
+  const frame = panel.querySelector('.preview-iframe')
+  const paintedFrame = frame.closest('.preview-frame') || frame
+  const chrome = preview.querySelector('.preview-window')
+  const swatch = document.createElement('span')
+  panel.append(swatch)
+  const color = token => {
+    swatch.style.color = 'var(' + token + ')'
+    return getComputedStyle(swatch).color
+  }
+  const result = {
+    tertiary: color('--bs-tertiary-bg'),
+    standard: color('--bs-border-color'),
+    panel: getComputedStyle(panel).backgroundColor,
+    panelBorder: getComputedStyle(panel).borderTopColor,
+    siteBorderWidth: getComputedStyle(paintedFrame).getPropertyValue('--bs-border-width').trim(),
+    frameBorder: getComputedStyle(paintedFrame).borderTopColor,
+    frameWidth: getComputedStyle(paintedFrame).borderTopWidth,
+    borderTransform: getComputedStyle(paintedFrame).transform,
+    frameTransform: getComputedStyle(frame).transform,
+    borderClip: getComputedStyle(paintedFrame).overflow,
+    borderMaxSize: [getComputedStyle(paintedFrame).maxWidth, getComputedStyle(paintedFrame).maxHeight],
+    frameSize: [frame.getBoundingClientRect().width, frame.getBoundingClientRect().height],
+    paintedSize: [paintedFrame.getBoundingClientRect().width, paintedFrame.getBoundingClientRect().height]
+  }
+  if (chrome) {
+    result.chromeSurface = getComputedStyle(chrome).backgroundColor
+    result.chromeBorder = getComputedStyle(chrome).borderTopColor
+    result.barBorder = getComputedStyle(chrome.querySelector('.preview-window-bar')).borderBottomColor
+  }
+  swatch.remove()
+  return result
+}
+
+for (const [theme, site] of [['stock theme', base], ['custom Sass with normal-priority utilities', zeroRadiusBase]]) {
+  for (const [name, windowFrame] of [['default', false], ['window-devices', true]]) {
+    test(`${name} uses mode-aware preview tokens with ${theme}`, { skip }, async () => {
+      const page = await openPage(browser.cdp, site, name, 1440)
+      try {
+        await loadedParent(page)
+        for (const [root, nested] of [['light', null], ['dark', null], ['dark', 'light'], ['light', 'dark']]) {
+          const label = nested ? `${nested} preview in ${root}` : `${root} preview`
+          const styles = await page.evaluate(`(${readPreviewTokens})(${JSON.stringify(root)}, ${JSON.stringify(nested)})`)
+          if (site === zeroRadiusBase) {
+            const dark = (nested ?? root) === 'dark'
+            assert.equal(styles.tertiary, dark ? 'rgb(38, 56, 73)' : 'rgb(227, 237, 239)', `${label}: customized tertiary token`)
+            assert.equal(styles.siteBorderWidth, '2px', `${label}: customized border width token`)
+            assert.equal(styles.standard, dark ? 'rgb(134, 185, 236)' : 'rgb(71, 91, 110)', `${label}: customized border token`)
+          }
+          assert.equal(styles.panel, styles.tertiary, `${label}: preview surface follows the tertiary token`)
+          assert.equal(styles.frameWidth, windowFrame ? '0px' : styles.siteBorderWidth, `${label}: border follows the site's width`)
+          if (windowFrame) {
+            assert.equal(styles.chromeSurface, styles.tertiary, `${label}: window chrome surface`)
+            assert.equal(styles.chromeBorder, styles.standard, `${label}: window chrome border`)
+            assert.equal(styles.barBorder, styles.standard, `${label}: window title bar border`)
+          } else {
+            assert.equal(styles.panelBorder, 'rgba(0, 0, 0, 0)', `${label}: the panel keeps a transparent border`)
+            assert.equal(styles.borderTransform, 'none', `${label}: the regular border paints at the displayed size`)
+            assert.notEqual(styles.frameTransform, 'none', `${label}: the iframe remains scaled`)
+            assert.equal(styles.borderClip, 'hidden', `${label}: the rounded border owns the content clip`)
+            assert.deepEqual(styles.borderMaxSize, ['100%', '100%'], `${label}: the stroke stays inside the panel clip`)
+            assert.ok(near(styles.frameSize, styles.paintedSize), `${label}: border and scaled iframe dimensions match`)
+            assert.equal(styles.frameBorder, styles.standard, `${label}: iframe follows the standard border token`)
+          }
+        }
+      } finally {
+        await page.close()
+      }
+    })
+  }
+}
 
 for (const constrained of [false,true]) {
   test(`window minimum chrome keeps whole action with reduced margins and theme constraints ${constrained}`, { skip }, async t => {
@@ -3949,19 +4038,21 @@ test('tabs-tooltip at 1280x800: a tooltip that hover shows leaves the page with 
 // Records each uncaught exception of the page, by its message, in pageErrors. As a beforeScript,
 // it adds the first capture listener, which runs before any listener of the page.
 const RECORD_ERRORS = "window.pageErrors = []; addEventListener('error', event => pageErrors.push(String(event.message)), true)"
-// Removes the block of the shown tooltip gap ms after the tooltip starts to fade out. The page
-// times it, so the gap does not depend on how fast the check talks to Chrome. window.removal
-// resolves with whether the tooltip still faded out then.
+// Removes the block when the tooltip starts to fade out, or gap ms later. The zero-delay
+// case removes it in the mutation observer, before a timer can be delayed past the fade.
+// window.removal resolves with whether the tooltip was still fading.
 const REMOVE_WHILE_FADING = gap => `(() => {
   const tip = document.querySelector('.tooltip.show')
   window.removal = new Promise(resolve => new MutationObserver((records, observer) => {
     if (tip.classList.contains('show')) return
     observer.disconnect()
-    setTimeout(() => {
+    const remove = () => {
       const fading = tip.isConnected && !tip.classList.contains('show')
       document.querySelector('[data-preview-tooltip]').closest('section.preview').remove()
       resolve(fading)
-    }, ${gap})
+    }
+    if (${gap}) setTimeout(remove, ${gap})
+    else remove()
   }).observe(tip, { attributes: true, attributeFilter: ['class'] }))
 })()`
 // Bootstrap drops the fade of a tooltip under prefers-reduced-motion: reduce, which some hosts
@@ -3973,13 +4064,17 @@ const ESCAPE = async page => {
   await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
   await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
 }
-// Hovers item tab 1 until Bootstrap reports that its tooltip has shown, with the fade-in over:
-// a fade-out that interrupts the fade-in is shorter.
+// Bootstrap can report that the tooltip has shown on a fallback timer while the CSS fade-in
+// is still running. Wait for the actual opacity transition too, since a reversal is shorter.
 async function hoverUntilShown (page) {
   await page.evaluate(`(() => { window.tooltipShown = new Promise(resolve => document.querySelectorAll('section.preview .preview-items [role="tab"]')[1]
     .addEventListener('shown.bs.tooltip', () => resolve(true), { once: true })) })()`)
   await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...(await page.evaluate(tabCentre(1))) })
   assert.equal(await page.evaluate('Promise.race([window.tooltipShown, new Promise(resolve => setTimeout(() => resolve("timed out"), 5000))])'), true, 'the hover tooltip shows')
+  await waitFor(() => page.evaluate(`(() => {
+    const tip = document.querySelector('.tooltip.show')
+    return !!tip && !tip.getAnimations().some(animation => animation.transitionProperty === 'opacity' && animation.playState !== 'finished')
+  })()`), 'the tooltip fade-in to finish')
 }
 
 // Bootstrap ends the fade-out of a tooltip once the transition of the tooltip ends, or 5 ms
@@ -3987,7 +4082,8 @@ async function hoverUntilShown (page) {
 for (const [trigger, hide] of [['the pointer leaving its tab', LEAVE], ['Escape', ESCAPE]]) {
   for (const gap of [0, 80]) {
     test(`tabs-tooltip at 1280x800: a block removed ${gap} ms into the tooltip fade-out that ${trigger} starts leaves no tooltip and throws nothing`, { skip }, async () => {
-      const page = await openPage(browser.cdp, base, 'tabs-tooltip', 1280, { height: 800, beforeScript: RECORD_ERRORS })
+      // Give the delayed removal room on a slow runner with the custom fade fixture.
+      const page = await openPage(browser.cdp, gap ? customFadeBase : base, 'tabs-tooltip', 1280, { height: 800, beforeScript: RECORD_ERRORS })
       try {
         await page.emulateMedia(WITH_FADE)
         await page.settle(['desktop'])
@@ -3995,7 +4091,8 @@ for (const [trigger, hide] of [['the pointer leaving its tab', LEAVE], ['Escape'
         await page.evaluate(REMOVE_WHILE_FADING(gap))
         await hide(page)
         assert.equal(await page.evaluate(REMOVAL), true, 'the block was removed while the tooltip faded out')
-        await sleep(SETTLE_MS)
+        // Check for errors after the Bootstrap fallback timer would also have completed.
+        await sleep(gap ? CUSTOM_FADE_MS + SETTLE_MS : SETTLE_MS)
         assert.deepEqual({ tips: (await page.evaluate(TOOLTIP_STATE)).tips, errors: await page.evaluate('pageErrors') }, { tips: [], errors: [] })
       } finally { await page.close() }
     })
