@@ -544,6 +544,9 @@
                          renders in Bookshop live editing; with click activation no view does. The script
                          sets src from data-src when a view is shown, and with click activation only
                          after the poster button is pressed. */}}
+                    {{- if not $window }}
+                    <div class="preview-frame{{ if $showFallback }} d-none{{ end }}">
+                    {{- end }}
                     <iframe data-src="{{ $url }}"{{ if $guarded }} srcdoc=""{{ end }}{{ if and $isActive (not $click) (not $visible) (not $static) (not $themeMessage) (or $controls $live) }} src="{{ $url }}"{{ end }}
                         class="preview-iframe preview-{{ $device }}{{ if $showFallback }} d-none{{ end }}"
                         title="{{ $frameTitle }}"{{ if $ready }} inert{{ end }}
@@ -552,6 +555,9 @@
                         sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-storage-access-by-user-activation"
                         referrerpolicy="no-referrer-when-downgrade">
                     </iframe>
+                    {{- if not $window }}
+                    </div>
+                    {{- end }}
                     {{- if and (or $click $ready $visible $static) (not $showFallback) }}
                         {{/* The poster of the view, else the desktop poster, else a plain background. With
                              items, each item gets an image of its own poster, else of the block poster,

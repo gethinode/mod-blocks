@@ -1131,7 +1131,7 @@ const POSTER_BOXES = `(() => {
     poster: box(poster),
     image: image ? box(image) : null,
     fit: image ? getComputedStyle(image).objectFit + ' ' + getComputedStyle(image).objectPosition : null,
-    radius: [style.borderTopLeftRadius, getComputedStyle(iframe).borderTopLeftRadius],
+    radius: [style.borderTopLeftRadius, getComputedStyle(iframe.closest('.preview-frame') || iframe).borderTopLeftRadius],
     background: style.backgroundColor,
     buttonOnTop: document.elementFromPoint(button.left + button.width / 2, button.top + button.height / 2) === poster.querySelector('.preview-activate')
   }
@@ -1494,7 +1494,7 @@ const READY_STATE = `(() => {
     state: pane.dataset.previewState || null,
     busy: pane.getAttribute('aria-busy'),
     inert: iframe.inert,
-    iframe: shows(iframe),
+    iframe: shows(iframe) && shows(iframe.closest('.preview-frame') || iframe),
     poster: shows(pane.querySelector('.preview-poster')),
     hasPoster: !!pane.querySelector('.preview-poster'),
     waiting: shows(status) ? status.innerText.trim() : null,
@@ -1741,19 +1741,19 @@ for (const mode of ['light', 'dark']) {
 }
 
 // Makes the shown view ready with a message from its own frame, pauses the
-// transitions that starts on its iframe and poster, and samples them halfway
-// through the iframe fade and after it.
+// transitions that start on its frame and poster, and samples them halfway
+// through the frame fade and after it.
 const READY_FADE = `(() => {
   const pane = [...document.querySelectorAll('section.preview .preview-content > .tab-pane')].find(el => el.offsetParent)
-  const iframe = pane.querySelector('iframe')
+  const frame = pane.querySelector('.preview-frame') || pane.querySelector('iframe')
   const poster = pane.querySelector('.preview-poster')
   ${fakeAck('current')}
-  const styles = [getComputedStyle(iframe), getComputedStyle(poster)]
+  const styles = [getComputedStyle(frame), getComputedStyle(poster)]
   styles.forEach(style => void style.opacity)
-  const transitions = [...iframe.getAnimations(), ...poster.getAnimations()].filter(animation => animation.transitionProperty)
+  const transitions = [...frame.getAnimations(), ...poster.getAnimations()].filter(animation => animation.transitionProperty)
   transitions.forEach(animation => animation.pause())
   const now = () => [Number(styles[0].opacity).toFixed(2), Number(styles[1].opacity).toFixed(2), styles[1].visibility]
-  const fade = iframe.getAnimations().find(animation => animation.transitionProperty === 'opacity')
+  const fade = frame.getAnimations().find(animation => animation.transitionProperty === 'opacity')
   if (!fade) return { transitions: transitions.map(animation => animation.transitionProperty), now: now() }
   const { delay, duration } = fade.effect.getComputedTiming()
   const sample = at => { transitions.forEach(animation => { animation.currentTime = at }); return now() }
@@ -2829,6 +2829,7 @@ function readPreviewTokens (root, nested) {
 
   const panel = preview.querySelector('.preview-content')
   const frame = panel.querySelector('.preview-iframe')
+  const paintedFrame = frame.closest('.preview-frame') || frame
   const chrome = preview.querySelector('.preview-window')
   const swatch = document.createElement('span')
   panel.append(swatch)
@@ -2840,8 +2841,13 @@ function readPreviewTokens (root, nested) {
     tertiary: color('--bs-tertiary-bg'),
     standard: color('--bs-border-color'),
     panel: getComputedStyle(panel).backgroundColor,
-    frameBorder: getComputedStyle(frame).borderTopColor,
-    frameWidth: getComputedStyle(frame).borderTopWidth
+    frameBorder: getComputedStyle(paintedFrame).borderTopColor,
+    frameWidth: getComputedStyle(paintedFrame).borderTopWidth,
+    borderTransform: getComputedStyle(paintedFrame).transform,
+    frameTransform: getComputedStyle(frame).transform,
+    borderClip: getComputedStyle(paintedFrame).overflow,
+    frameSize: [frame.getBoundingClientRect().width, frame.getBoundingClientRect().height],
+    paintedSize: [paintedFrame.getBoundingClientRect().width, paintedFrame.getBoundingClientRect().height]
   }
   if (chrome) {
     result.chromeSurface = getComputedStyle(chrome).backgroundColor
@@ -2873,6 +2879,10 @@ for (const [theme, site] of [['stock theme', base], ['custom Sass with normal-pr
             assert.equal(styles.chromeBorder, styles.standard, `${label}: window chrome border`)
             assert.equal(styles.barBorder, styles.standard, `${label}: window title bar border`)
           } else {
+            assert.equal(styles.borderTransform, 'none', `${label}: the regular border paints at the displayed size`)
+            assert.notEqual(styles.frameTransform, 'none', `${label}: the iframe remains scaled`)
+            assert.equal(styles.borderClip, 'hidden', `${label}: the rounded border owns the content clip`)
+            assert.ok(near(styles.frameSize, styles.paintedSize), `${label}: border and scaled iframe dimensions match`)
             assert.equal(styles.frameBorder, styles.standard, `${label}: iframe follows the standard border token`)
           }
         }

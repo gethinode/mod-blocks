@@ -148,12 +148,14 @@ section.preview {
             display: none;
         }
 
-        .preview-iframe {
-            @include transition($transition-fade);
-        }
+        > .tab-pane {
+            > :is(.preview-frame, .preview-iframe) {
+                @include transition($transition-fade);
+            }
 
-        > .tab-pane:not([data-preview-state="ready"], [data-preview-reproof]) .preview-iframe {
-            opacity: 0;
+            &:not([data-preview-state="ready"], [data-preview-reproof]) > :is(.preview-frame, .preview-iframe) {
+                opacity: 0;
+            }
         }
     }
 
@@ -204,12 +206,31 @@ section.preview {
         }
 
         .preview-activate,
+        .preview-frame,
         .preview-iframe {
             visibility: hidden;
         }
 
         > .preview-unavailable {
             display: flex;
+        }
+    }
+
+    // Paint and clip the regular frame at its displayed size. The transparent
+    // iframe border reserves the original space inside its browsing viewport.
+    .preview-frame {
+        display: flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        box-sizing: border-box;
+        overflow: hidden;
+        border: 1px solid var(--bs-border-color);
+        border-radius: $theme-border-radius;
+
+        > .preview-iframe {
+            border-color: transparent;
+            border-radius: 0;
         }
     }
 
@@ -680,6 +701,7 @@ section.preview {
             > .tab-pane .preview-poster::after,
             > .tab-pane .preview-error::after { background: transparent; }
             .preview-fallback-status { display: none; }
+            .preview-frame,
             .preview-iframe,
             .preview-activate,
             .preview-waiting,
