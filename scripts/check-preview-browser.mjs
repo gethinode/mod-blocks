@@ -454,6 +454,7 @@ function buildZeroRadiusSite () {
     '$body-tertiary-bg: #e3edef;',
     '$body-tertiary-bg-dark: #263849;',
     '$dark-bg-subtle-dark: #352b41;',
+    '$border-width: 2px;',
     '$border-color: #475b6e;',
     '$border-color-dark: #86b9ec;',
     '$border-color-translucent-dark: rgba(235, 101, 91, .38);',
@@ -2841,6 +2842,8 @@ function readPreviewTokens (root, nested) {
     tertiary: color('--bs-tertiary-bg'),
     standard: color('--bs-border-color'),
     panel: getComputedStyle(panel).backgroundColor,
+    panelBorder: getComputedStyle(panel).borderTopColor,
+    siteBorderWidth: getComputedStyle(paintedFrame).getPropertyValue('--bs-border-width').trim(),
     frameBorder: getComputedStyle(paintedFrame).borderTopColor,
     frameWidth: getComputedStyle(paintedFrame).borderTopWidth,
     borderTransform: getComputedStyle(paintedFrame).transform,
@@ -2870,15 +2873,17 @@ for (const [theme, site] of [['stock theme', base], ['custom Sass with normal-pr
           if (site === zeroRadiusBase) {
             const dark = (nested ?? root) === 'dark'
             assert.equal(styles.tertiary, dark ? 'rgb(38, 56, 73)' : 'rgb(227, 237, 239)', `${label}: customized tertiary token`)
+            assert.equal(styles.siteBorderWidth, '2px', `${label}: customized border width token`)
             assert.equal(styles.standard, dark ? 'rgb(134, 185, 236)' : 'rgb(71, 91, 110)', `${label}: customized border token`)
           }
           assert.equal(styles.panel, styles.tertiary, `${label}: preview surface follows the tertiary token`)
-          assert.equal(styles.frameWidth, windowFrame ? '0px' : '1px', `${label}: iframe border width`)
+          assert.equal(styles.frameWidth, windowFrame ? '0px' : styles.siteBorderWidth, `${label}: border follows the site's width`)
           if (windowFrame) {
             assert.equal(styles.chromeSurface, styles.tertiary, `${label}: window chrome surface`)
             assert.equal(styles.chromeBorder, styles.standard, `${label}: window chrome border`)
             assert.equal(styles.barBorder, styles.standard, `${label}: window title bar border`)
           } else {
+            assert.equal(styles.panelBorder, 'rgba(0, 0, 0, 0)', `${label}: the panel keeps a transparent border`)
             assert.equal(styles.borderTransform, 'none', `${label}: the regular border paints at the displayed size`)
             assert.notEqual(styles.frameTransform, 'none', `${label}: the iframe remains scaled`)
             assert.equal(styles.borderClip, 'hidden', `${label}: the rounded border owns the content clip`)

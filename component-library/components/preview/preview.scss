@@ -53,6 +53,8 @@ section.preview {
 
     .preview-content {
         padding: 0;
+        // Reserve the panel's inset; the frame paints the visible border.
+        border: var(--bs-border-width) var(--bs-border-style) transparent;
         background-color: var(--bs-tertiary-bg);
         // Height capped by viewport or section max, accommodate tallest device (tablet: 1180px)
         height: min(calc(100vh - var(--preview-controls-height) - var(--navbar-height) - 4rem), calc(var(--max-section-height, 1024px) - var(--preview-controls-height)));
@@ -225,7 +227,7 @@ section.preview {
         justify-content: center;
         box-sizing: border-box;
         overflow: hidden;
-        border: 1px solid var(--bs-border-color);
+        border: var(--bs-border-width) var(--bs-border-style) var(--bs-border-color);
         border-radius: $theme-border-radius;
 
         > .preview-iframe {
