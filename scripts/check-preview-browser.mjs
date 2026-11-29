@@ -451,7 +451,7 @@ function buildZeroRadiusSite () {
   fs.writeFileSync(path.join(scss, '_variables.scss'), [
     '$theme-border-radius: 0;',
     '$enable-important-utilities: false;',
-    '$body-secondary-bg-dark: #374657;',
+    '$preview-frame-border-color-dark: #374657;',
     '$body-tertiary-bg: #e3edef;',
     '$body-tertiary-bg-dark: #263849;',
     '$dark-bg-subtle-dark: #352b41;',
@@ -2842,7 +2842,6 @@ function readPreviewTokens (root, nested) {
   const result = {
     tertiary: color('--bs-tertiary-bg'),
     standard: color('--bs-border-color'),
-    secondary: color('--bs-secondary-bg'),
     panel: getComputedStyle(panel).backgroundColor,
     panelBorder: getComputedStyle(panel).borderTopColor,
     siteBorderWidth: getComputedStyle(paintedFrame).getPropertyValue('--bs-border-width').trim(),
@@ -2876,7 +2875,6 @@ for (const [theme, site] of [['stock theme', base], ['custom Sass with normal-pr
           const dark = (nested ?? root) === 'dark'
           if (site === zeroRadiusBase) {
             assert.equal(styles.tertiary, dark ? 'rgb(38, 56, 73)' : 'rgb(227, 237, 239)', `${label}: customized tertiary token`)
-            if (dark) assert.equal(styles.secondary, 'rgb(55, 70, 87)', `${label}: customized dark navbar edge token`)
             assert.equal(styles.siteBorderWidth, '2px', `${label}: customized border width token`)
             assert.equal(styles.standard, dark ? 'rgb(134, 185, 236)' : 'rgb(71, 91, 110)', `${label}: customized border token`)
           }
@@ -2893,7 +2891,8 @@ for (const [theme, site] of [['stock theme', base], ['custom Sass with normal-pr
             assert.equal(styles.borderClip, 'hidden', `${label}: the rounded border owns the content clip`)
             assert.deepEqual(styles.borderMaxSize, ['100%', '100%'], `${label}: the stroke stays inside the panel clip`)
             assert.ok(near(styles.frameSize, styles.paintedSize), `${label}: border and scaled iframe dimensions match`)
-            assert.equal(styles.frameBorder, dark ? styles.secondary : styles.standard, `${label}: regular frame border color`)
+            const darkBorder = site === zeroRadiusBase ? 'rgb(55, 70, 87)' : 'rgb(75, 83, 90)'
+            assert.equal(styles.frameBorder, dark ? darkBorder : styles.standard, `${label}: regular frame border color`)
           }
         }
       } finally {

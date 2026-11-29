@@ -1,7 +1,9 @@
-// Select the navbar's separator at the color-mode boundary so a nested
-// light preview can resolve its own standard border.
+$preview-frame-border-color-dark: #4b535a !default;
+
+// Set the frame color at the mode boundary so nested light previews use
+// their own standard border.
 :where([data-bs-theme="dark"]) {
-    --preview-frame-border-color: var(--bs-secondary-bg);
+    --preview-frame-border-color: #{$preview-frame-border-color-dark};
 }
 
 :where([data-bs-theme="light"]) {
