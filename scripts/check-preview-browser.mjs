@@ -2849,6 +2849,7 @@ function readPreviewTokens (root, nested) {
     borderTransform: getComputedStyle(paintedFrame).transform,
     frameTransform: getComputedStyle(frame).transform,
     borderClip: getComputedStyle(paintedFrame).overflow,
+    borderMaxSize: [getComputedStyle(paintedFrame).maxWidth, getComputedStyle(paintedFrame).maxHeight],
     frameSize: [frame.getBoundingClientRect().width, frame.getBoundingClientRect().height],
     paintedSize: [paintedFrame.getBoundingClientRect().width, paintedFrame.getBoundingClientRect().height]
   }
@@ -2887,6 +2888,7 @@ for (const [theme, site] of [['stock theme', base], ['custom Sass with normal-pr
             assert.equal(styles.borderTransform, 'none', `${label}: the regular border paints at the displayed size`)
             assert.notEqual(styles.frameTransform, 'none', `${label}: the iframe remains scaled`)
             assert.equal(styles.borderClip, 'hidden', `${label}: the rounded border owns the content clip`)
+            assert.deepEqual(styles.borderMaxSize, ['100%', '100%'], `${label}: the stroke stays inside the panel clip`)
             assert.ok(near(styles.frameSize, styles.paintedSize), `${label}: border and scaled iframe dimensions match`)
             assert.equal(styles.frameBorder, styles.standard, `${label}: iframe follows the standard border token`)
           }

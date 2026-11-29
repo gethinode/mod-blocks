@@ -226,6 +226,9 @@ section.preview {
         align-items: center;
         justify-content: center;
         box-sizing: border-box;
+        // Client dimensions used for scaling can round up at fractional layouts.
+        max-width: 100%;
+        max-height: 100%;
         overflow: hidden;
         border: var(--bs-border-width) var(--bs-border-style) var(--bs-border-color);
         border-radius: $theme-border-radius;
