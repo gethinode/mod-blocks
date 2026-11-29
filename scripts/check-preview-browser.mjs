@@ -4038,19 +4038,21 @@ test('tabs-tooltip at 1280x800: a tooltip that hover shows leaves the page with 
 // Records each uncaught exception of the page, by its message, in pageErrors. As a beforeScript,
 // it adds the first capture listener, which runs before any listener of the page.
 const RECORD_ERRORS = "window.pageErrors = []; addEventListener('error', event => pageErrors.push(String(event.message)), true)"
-// Removes the block of the shown tooltip gap ms after the tooltip starts to fade out. The page
-// times it, so the gap does not depend on how fast the check talks to Chrome. window.removal
-// resolves with whether the tooltip still faded out then.
+// Removes the block when the tooltip starts to fade out, or gap ms later. The zero-delay
+// case removes it in the mutation observer, before a timer can be delayed past the fade.
+// window.removal resolves with whether the tooltip was still fading.
 const REMOVE_WHILE_FADING = gap => `(() => {
   const tip = document.querySelector('.tooltip.show')
   window.removal = new Promise(resolve => new MutationObserver((records, observer) => {
     if (tip.classList.contains('show')) return
     observer.disconnect()
-    setTimeout(() => {
+    const remove = () => {
       const fading = tip.isConnected && !tip.classList.contains('show')
       document.querySelector('[data-preview-tooltip]').closest('section.preview').remove()
       resolve(fading)
-    }, ${gap})
+    }
+    if (${gap}) setTimeout(remove, ${gap})
+    else remove()
   }).observe(tip, { attributes: true, attributeFilter: ['class'] }))
 })()`
 // Bootstrap drops the fade of a tooltip under prefers-reduced-motion: reduce, which some hosts
@@ -4062,13 +4064,17 @@ const ESCAPE = async page => {
   await page.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
   await page.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 })
 }
-// Hovers item tab 1 until Bootstrap reports that its tooltip has shown, with the fade-in over:
-// a fade-out that interrupts the fade-in is shorter.
+// Bootstrap can report that the tooltip has shown on a fallback timer while the CSS fade-in
+// is still running. Wait for the actual opacity transition too, since a reversal is shorter.
 async function hoverUntilShown (page) {
   await page.evaluate(`(() => { window.tooltipShown = new Promise(resolve => document.querySelectorAll('section.preview .preview-items [role="tab"]')[1]
     .addEventListener('shown.bs.tooltip', () => resolve(true), { once: true })) })()`)
   await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...(await page.evaluate(tabCentre(1))) })
   assert.equal(await page.evaluate('Promise.race([window.tooltipShown, new Promise(resolve => setTimeout(() => resolve("timed out"), 5000))])'), true, 'the hover tooltip shows')
+  await waitFor(() => page.evaluate(`(() => {
+    const tip = document.querySelector('.tooltip.show')
+    return !!tip && !tip.getAnimations().some(animation => animation.transitionProperty === 'opacity' && animation.playState !== 'finished')
+  })()`), 'the tooltip fade-in to finish')
 }
 
 // Bootstrap ends the fade-out of a tooltip once the transition of the tooltip ends, or 5 ms
@@ -4076,7 +4082,8 @@ async function hoverUntilShown (page) {
 for (const [trigger, hide] of [['the pointer leaving its tab', LEAVE], ['Escape', ESCAPE]]) {
   for (const gap of [0, 80]) {
     test(`tabs-tooltip at 1280x800: a block removed ${gap} ms into the tooltip fade-out that ${trigger} starts leaves no tooltip and throws nothing`, { skip }, async () => {
-      const page = await openPage(browser.cdp, base, 'tabs-tooltip', 1280, { height: 800, beforeScript: RECORD_ERRORS })
+      // Give the delayed removal room on a slow runner with the custom fade fixture.
+      const page = await openPage(browser.cdp, gap ? customFadeBase : base, 'tabs-tooltip', 1280, { height: 800, beforeScript: RECORD_ERRORS })
       try {
         await page.emulateMedia(WITH_FADE)
         await page.settle(['desktop'])
@@ -4084,7 +4091,8 @@ for (const [trigger, hide] of [['the pointer leaving its tab', LEAVE], ['Escape'
         await page.evaluate(REMOVE_WHILE_FADING(gap))
         await hide(page)
         assert.equal(await page.evaluate(REMOVAL), true, 'the block was removed while the tooltip faded out')
-        await sleep(SETTLE_MS)
+        // Check for errors after the Bootstrap fallback timer would also have completed.
+        await sleep(gap ? CUSTOM_FADE_MS + SETTLE_MS : SETTLE_MS)
         assert.deepEqual({ tips: (await page.evaluate(TOOLTIP_STATE)).tips, errors: await page.evaluate('pageErrors') }, { tips: [], errors: [] })
       } finally { await page.close() }
     })
