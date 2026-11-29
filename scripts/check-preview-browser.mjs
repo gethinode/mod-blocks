@@ -451,7 +451,6 @@ function buildZeroRadiusSite () {
   fs.writeFileSync(path.join(scss, '_variables.scss'), [
     '$theme-border-radius: 0;',
     '$enable-important-utilities: false;',
-    '$preview-frame-border-color-dark: #374657;',
     '$body-tertiary-bg: #e3edef;',
     '$body-tertiary-bg-dark: #263849;',
     '$dark-bg-subtle-dark: #352b41;',
@@ -2872,8 +2871,8 @@ for (const [theme, site] of [['stock theme', base], ['custom Sass with normal-pr
         for (const [root, nested] of [['light', null], ['dark', null], ['dark', 'light'], ['light', 'dark']]) {
           const label = nested ? `${nested} preview in ${root}` : `${root} preview`
           const styles = await page.evaluate(`(${readPreviewTokens})(${JSON.stringify(root)}, ${JSON.stringify(nested)})`)
-          const dark = (nested ?? root) === 'dark'
           if (site === zeroRadiusBase) {
+            const dark = (nested ?? root) === 'dark'
             assert.equal(styles.tertiary, dark ? 'rgb(38, 56, 73)' : 'rgb(227, 237, 239)', `${label}: customized tertiary token`)
             assert.equal(styles.siteBorderWidth, '2px', `${label}: customized border width token`)
             assert.equal(styles.standard, dark ? 'rgb(134, 185, 236)' : 'rgb(71, 91, 110)', `${label}: customized border token`)
@@ -2891,8 +2890,7 @@ for (const [theme, site] of [['stock theme', base], ['custom Sass with normal-pr
             assert.equal(styles.borderClip, 'hidden', `${label}: the rounded border owns the content clip`)
             assert.deepEqual(styles.borderMaxSize, ['100%', '100%'], `${label}: the stroke stays inside the panel clip`)
             assert.ok(near(styles.frameSize, styles.paintedSize), `${label}: border and scaled iframe dimensions match`)
-            const darkBorder = site === zeroRadiusBase ? 'rgb(55, 70, 87)' : 'rgb(75, 83, 90)'
-            assert.equal(styles.frameBorder, dark ? darkBorder : styles.standard, `${label}: regular frame border color`)
+            assert.equal(styles.frameBorder, styles.standard, `${label}: iframe follows the standard border token`)
           }
         }
       } finally {
