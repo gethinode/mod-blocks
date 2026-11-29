@@ -442,13 +442,23 @@ function buildCustomFadeSite () {
   return hugo('public-fade', ['--config', `hugo.toml,${file}`, '--themesDir', themes])
 }
 
-// Compile the real Sass input used by a consumer with square global UI corners.
-// A CSS custom property cannot exercise the producer's Sass radius dependency.
+// Exercise a real theme that customizes its corner radius and Bootstrap colors.
+// Normal-priority utilities expose any conflicting component-specific colors.
 function buildZeroRadiusSite () {
   const themes = path.join(tmp, 'themes-zero')
   const scss = path.join(themes, 'preview-square', 'assets', 'scss', 'theme')
   fs.mkdirSync(scss, { recursive: true })
-  fs.writeFileSync(path.join(scss, '_variables.scss'), '$theme-border-radius: 0;\n')
+  fs.writeFileSync(path.join(scss, '_variables.scss'), [
+    '$theme-border-radius: 0;',
+    '$enable-important-utilities: false;',
+    '$body-tertiary-bg: #e3edef;',
+    '$body-tertiary-bg-dark: #263849;',
+    '$dark-bg-subtle-dark: #352b41;',
+    '$border-color: #475b6e;',
+    '$border-color-dark: #86b9ec;',
+    '$border-color-translucent-dark: rgba(235, 101, 91, .38);',
+    ''
+  ].join('\n'))
   const shell = process.platform === 'win32'
   const config = spawnSync('hugo', ['config', '-s', 'exampleSite', '--format', 'json'], { encoding: 'utf8', shell, timeout: 120000 })
   assert.equal(config.status, 0, `hugo config failed:\n${config.error || ''}${config.stderr}`)
@@ -2810,6 +2820,68 @@ test('Sass zero UI radius preserves legacy frame none square style', { skip }, a
   }finally{await page.close()}
 })
 
+
+function readPreviewTokens (root, nested) {
+  document.documentElement.dataset.bsTheme = root
+  const preview = document.querySelector('section.preview')
+  if (nested) preview.dataset.bsTheme = nested
+  else preview.removeAttribute('data-bs-theme')
+
+  const panel = preview.querySelector('.preview-content')
+  const frame = panel.querySelector('.preview-iframe')
+  const chrome = preview.querySelector('.preview-window')
+  const swatch = document.createElement('span')
+  panel.append(swatch)
+  const color = token => {
+    swatch.style.color = 'var(' + token + ')'
+    return getComputedStyle(swatch).color
+  }
+  const result = {
+    tertiary: color('--bs-tertiary-bg'),
+    standard: color('--bs-border-color'),
+    panel: getComputedStyle(panel).backgroundColor,
+    frameBorder: getComputedStyle(frame).borderTopColor,
+    frameWidth: getComputedStyle(frame).borderTopWidth
+  }
+  if (chrome) {
+    result.chromeSurface = getComputedStyle(chrome).backgroundColor
+    result.chromeBorder = getComputedStyle(chrome).borderTopColor
+    result.barBorder = getComputedStyle(chrome.querySelector('.preview-window-bar')).borderBottomColor
+  }
+  swatch.remove()
+  return result
+}
+
+for (const [theme, site] of [['stock theme', base], ['custom Sass with normal-priority utilities', zeroRadiusBase]]) {
+  for (const [name, windowFrame] of [['default', false], ['window-devices', true]]) {
+    test(`${name} uses mode-aware preview tokens with ${theme}`, { skip }, async () => {
+      const page = await openPage(browser.cdp, site, name, 1440)
+      try {
+        await loadedParent(page)
+        for (const [root, nested] of [['light', null], ['dark', null], ['dark', 'light'], ['light', 'dark']]) {
+          const label = nested ? `${nested} preview in ${root}` : `${root} preview`
+          const styles = await page.evaluate(`(${readPreviewTokens})(${JSON.stringify(root)}, ${JSON.stringify(nested)})`)
+          if (site === zeroRadiusBase) {
+            const dark = (nested ?? root) === 'dark'
+            assert.equal(styles.tertiary, dark ? 'rgb(38, 56, 73)' : 'rgb(227, 237, 239)', `${label}: customized tertiary token`)
+            assert.equal(styles.standard, dark ? 'rgb(134, 185, 236)' : 'rgb(71, 91, 110)', `${label}: customized border token`)
+          }
+          assert.equal(styles.panel, styles.tertiary, `${label}: preview surface follows the tertiary token`)
+          assert.equal(styles.frameWidth, windowFrame ? '0px' : '1px', `${label}: iframe border width`)
+          if (windowFrame) {
+            assert.equal(styles.chromeSurface, styles.tertiary, `${label}: window chrome surface`)
+            assert.equal(styles.chromeBorder, styles.standard, `${label}: window chrome border`)
+            assert.equal(styles.barBorder, styles.standard, `${label}: window title bar border`)
+          } else {
+            assert.equal(styles.frameBorder, styles.standard, `${label}: iframe follows the standard border token`)
+          }
+        }
+      } finally {
+        await page.close()
+      }
+    })
+  }
+}
 
 for (const constrained of [false,true]) {
   test(`window minimum chrome keeps whole action with reduced margins and theme constraints ${constrained}`, { skip }, async t => {

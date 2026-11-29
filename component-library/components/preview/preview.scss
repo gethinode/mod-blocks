@@ -425,19 +425,6 @@ section.preview {
             }
         }
     }
-
-    // Dark mode support
-    &[data-bs-theme="dark"],
-    [data-bs-theme="dark"] & {
-        .preview-content {
-            background-color: var(--bs-dark-bg-subtle);
-        }
-
-        .preview-iframe {
-            border-color: var(--bs-border-color-translucent);
-        }
-
-    }
 }
 
 // Window corners have their own overridable default, independent of global UI corners.
