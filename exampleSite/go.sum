@@ -144,6 +144,8 @@ github.com/gethinode/hinode/v3 v3.54.16 h1:8/HBou7fxWQaZfPJDV8tGvRa17y+S8YHv2bD8
 github.com/gethinode/hinode/v3 v3.54.16/go.mod h1:G/2qwM7cpfLR9R9QeqtgSkm7K40eomMQByUBScgN7ag=
 github.com/gethinode/hinode/v3 v3.54.21 h1:Xh5WSoFSzi3BmaMuZC66ewuVXYdy5x4TMPxm69GeXmQ=
 github.com/gethinode/hinode/v3 v3.54.21/go.mod h1:G/2qwM7cpfLR9R9QeqtgSkm7K40eomMQByUBScgN7ag=
+github.com/gethinode/hinode/v3 v3.54.25 h1:MSS6JWOyLim+qGrkxSILuNg64eXGcEK/OpiebPQQJvw=
+github.com/gethinode/hinode/v3 v3.54.25/go.mod h1:5uggoFsceSlialmBpcZwXVj5UKVQX57eivS9jkjGx5U=
 github.com/gethinode/mod-blocks/v2 v2.2.5 h1:8glKSX7OENSgbRAp+Bc1JL68Ix3DSWcHWh5dlsNrNsk=
 github.com/gethinode/mod-blocks/v2 v2.2.5/go.mod h1:1a4A2RrNSEoqgUjJoNPc2T+JtfPe0GvjHNrxjXauWCA=
 github.com/gethinode/mod-blocks/v2 v2.2.6 h1:gTrTTyUcFLjcjuqvr5Ex923F2E777vOzkbFJDzNaSz0=
@@ -380,6 +382,8 @@ github.com/gethinode/mod-utils/v6 v6.18.4 h1:ORAsRu43l2JOkEu4twCls2SIGBjKwy3z53V
 github.com/gethinode/mod-utils/v6 v6.18.4/go.mod h1:E5tO9w3VKaidJpu1nI8zAKmh0bddFHOIIQnudAaXQTs=
 github.com/gethinode/mod-utils/v6 v6.19.0 h1:LpTHDqHNrDEVcwwe5BOCje6X03S6a3mqVifAzmM2p9A=
 github.com/gethinode/mod-utils/v6 v6.19.0/go.mod h1:E5tO9w3VKaidJpu1nI8zAKmh0bddFHOIIQnudAaXQTs=
+github.com/gethinode/mod-utils/v6 v6.19.1 h1:E8+7wdxLAGMvr1iTYSH9JlFCvy6JrwLUC7XPNKyEoyo=
+github.com/gethinode/mod-utils/v6 v6.19.1/go.mod h1:E5tO9w3VKaidJpu1nI8zAKmh0bddFHOIIQnudAaXQTs=
 github.com/nextapps-de/flexsearch v0.0.0-20260529083235-f7ed963096a0 h1:QDKcU3q39lFGzdVwM6kgCGnW3ibbMfYIi0Rwl62iJpo=
 github.com/nextapps-de/flexsearch v0.0.0-20260529083235-f7ed963096a0/go.mod h1:5GdMfPAXzbA2gXBqTjC6l27kioSYzHlqDMh0+wyx7sU=
 github.com/twbs/bootstrap v5.3.8+incompatible h1:eK1fsXP7R/FWFt+sSNmmvUH9usPocf240nWVw7Dh02o=
