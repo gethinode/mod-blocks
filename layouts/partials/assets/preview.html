@@ -243,18 +243,21 @@
     {{- else -}}
     {{- $options := dict "responseHeaders" (slice "X-Frame-Options" "Content-Security-Policy") -}}
     {{- $response := try (resources.GetRemote $url (merge $options (dict "method" "HEAD"))) -}}
-    {{- if $response.Err -}}
-        {{/* Hugo only permits GET and POST by default (security.http.method), so fall back to
-             a GET request when HEAD is refused. */}}
+    {{- if or $response.Err (not $response.Value) -}}
+        {{/* HEAD can be refused, or return no resource if the endpoint responds with 404. */}}
         {{- $response = try (resources.GetRemote $url $options) -}}
     {{- end -}}
 
     {{- if or $response.Err (not $response.Value) -}}
+        {{- $details := printf "GET for '%s' returned no resource. Rendering the preview anyway." $url -}}
+        {{- with $response.Err -}}
+            {{- $details = printf "Request to '%s' failed: %v. Rendering the preview anyway." $url . -}}
+        {{- end -}}
         {{- partial "utilities/LogWarn.html" (dict
             "partial" "assets/preview.html"
             "warnid"  "warn-preview-unverified"
             "msg"     "Could not verify embedding restrictions"
-            "details" (slice (printf "Request to '%s' failed: %v. Rendering the preview anyway." $url $response.Err))
+            "details" (slice $details)
             "file"    $file
         ) -}}
     {{- else -}}

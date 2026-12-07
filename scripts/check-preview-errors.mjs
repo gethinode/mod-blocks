@@ -232,10 +232,25 @@ test('the fallback alert names the item URL whose origin shows the fallback', ()
 const SERVER = `
 const http = require('node:http')
 const fs = require('node:fs')
+const noFrame = { 'X-Frame-Options': 'DENY' }
+const framing = {
+  'head-ok': { head: 200, get: 200 },
+  'head-deny': { head: 200, get: 200, headers: noFrame },
+  xfo: { head: 404, get: 200, headers: noFrame },
+  csp: { head: 404, get: 200, headers: { 'Content-Security-Policy': "frame-ancestors 'none'" } },
+  open: { head: 404, get: 200 },
+  missing: { head: 404, get: 404 },
+  forbidden: { head: 404, get: 403 },
+  method: { head: 405, get: 200, headers: noFrame }
+}
 const listen = (name, deny) => new Promise(resolve => {
   const server = http.createServer((req, res) => {
-    fs.appendFileSync(process.env.PREVIEW_LOG, JSON.stringify({ server: name, path: req.url }) + '\\n')
-    res.writeHead(200, { 'Content-Type': 'text/html', ...(deny(new URL(req.url, 'http://x')) ? { 'X-Frame-Options': 'DENY' } : {}) })
+    fs.appendFileSync(process.env.PREVIEW_LOG, JSON.stringify({ server: name, path: req.url, method: req.method }) + '\\n')
+    const url = new URL(req.url, 'http://x')
+    const fixture = url.pathname.startsWith('/framing-method/') && framing[url.pathname.split('/').at(-1)]
+    const status = fixture ? fixture[req.method === 'HEAD' ? 'head' : 'get'] : 200
+    const headers = fixture ? fixture.headers : (deny(url) ? noFrame : {})
+    res.writeHead(status, { 'Content-Type': 'text/html', ...(status === 200 ? headers : {}) })
     res.end('<p>stub</p>')
   })
   server.listen(0, '127.0.0.1', () => resolve(server.address().port))
@@ -246,7 +261,7 @@ Promise.all([
 ]).then(ports => console.log(ports.join(' ')))
 `
 const serverLog = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'preview-servers-')), 'requests.jsonl')
-let servers, allowPort, ALLOW, DENY, LOCAL_CSP
+let servers, allowPort, ALLOW, DENY
 before(async () => {
   servers = spawn(process.execPath, ['-e', SERVER], { env: { ...process.env, PREVIEW_LOG: serverLog }, stdio: ['ignore', 'pipe', 'inherit'] })
   const ports = await new Promise((resolve, reject) => {
@@ -256,18 +271,22 @@ before(async () => {
   allowPort = ports[0]
   ALLOW = `http://127.0.0.1:${ports[0]}`
   DENY = `http://127.0.0.1:${ports[1]}`
-  // Hugo refuses remote requests to an IP address by default, so this config permits
-  // the loopback servers of this check only, and the site CSP covers their http origins.
-  LOCAL_CSP = `[security.http]\n  urls = ['^https?://127\\.0\\.0\\.1:\\d+/']\n` +
-    `[params.modules.items.csp]\n  frame-src = ["${ALLOW}", "${DENY}"]\n`
 })
+// Hugo refuses requests to IP addresses by default. Allow only the loopback
+// servers of this check and cover both HTTP origins in the site's CSP.
+function localCSP (allowHead = false) {
+  return `[security.http]\n  urls = ['^https?://127\\.0\\.0\\.1:\\d+/']\n` +
+    (allowHead ? "  methods = ['^(GET|HEAD)$']\n" : '') +
+    `[params.modules.items.csp]\n  frame-src = ["${ALLOW}", "${DENY}"]\n`
+}
 after(() => {
   if (servers) servers.kill()
   fs.rmSync(path.dirname(serverLog), { recursive: true, force: true })
 })
 // The requests each server answered whose path starts with prefix, in order.
-const answered = (server, prefix) => (fs.existsSync(serverLog) ? fs.readFileSync(serverLog, 'utf8').trim().split('\n') : [])
-  .filter(Boolean).map(line => JSON.parse(line)).filter(r => r.server === server && r.path.startsWith(prefix)).map(r => r.path)
+const requests = (server, prefix) => (fs.existsSync(serverLog) ? fs.readFileSync(serverLog, 'utf8').trim().split('\n') : [])
+  .filter(Boolean).map(line => JSON.parse(line)).filter(r => r.server === server && r.path.startsWith(prefix))
+const answered = (server, prefix) => requests(server, prefix).map(r => r.path)
 
 test('embedding headers are checked for each distinct item URL, with its path and query and without its fragment', () => {
   const result = build({
@@ -278,7 +297,7 @@ test('embedding headers are checked for each distinct item URL, with its path an
         ...item('Y', `${ALLOW}/q/x?v=deny#part`), ...item('Z', `${ALLOW}/q/z`)]
     },
     allowed: { url: null, lines: ['items:', ...item('A', `${ALLOW}/r/a`), ...item('A2', `${ALLOW}/r/a#second`), ...item('C', `${ALLOW}/r/c`)] }
-  }, {}, LOCAL_CSP)
+  }, {}, localCSP())
   assert.equal(result.status, 0, result.log)
   // The /b path on the origin whose /a permits framing shows the fallback.
   assert.deepEqual(answered('allow', '/p/'), ['/p/a', '/p/b'])
@@ -302,7 +321,7 @@ test('a URL on the same host with another port or scheme is checked again', () =
     // The https URL reaches a server that does not speak TLS, so its request fails, and
     // the site CSP covers the http origin only.
     scheme: { url: null, lines: ['items:', ...item('A', `${ALLOW}/s/a`), ...item('B', `${HTTPS}/s/a`)] }
-  }, {}, LOCAL_CSP)
+  }, {}, localCSP())
   assert.equal(result.status, 0, result.log)
   assert.deepEqual(answered('allow', '/o/'), ['/o/a'])
   assert.deepEqual(answered('deny', '/o/'), ['/o/a'])
@@ -311,6 +330,39 @@ test('a URL on the same host with another port or scheme is checked again', () =
   assert.match(result.log, new RegExp(`Request to '${HTTPS}/s/a' failed`))
   assert.deepEqual(alerts(result.html.scheme), Array(3).fill([`${HTTPS}/s/a`, `${HTTPS}/s/a`]))
 })
+
+for (const allowHead of [true, false]) {
+  test(`preview framing retries an empty HEAD result with HEAD ${allowHead ? 'allowed' : 'disabled'}`, () => {
+    const prefix = '/framing-method/' + (allowHead ? 'head-on' : 'head-off') + '/'
+    const cases = [
+      ['head-ok', false, ['HEAD']],
+      ['head-deny', true, ['HEAD']],
+      ['xfo', true, ['HEAD', 'GET']],
+      ['csp', true, ['HEAD', 'GET']],
+      ['open', false, ['HEAD', 'GET']],
+      ['missing', false, ['HEAD', 'GET']],
+      ['forbidden', false, ['HEAD', 'GET']],
+      ['method', true, ['HEAD', 'GET']]
+    ]
+    const pages = Object.fromEntries(cases.map(([name]) => [name, {
+      url: ALLOW + prefix + name,
+      lines: ['devices: [desktop]']
+    }]))
+    const result = build(pages, {}, localCSP(allowHead))
+    assert.equal(result.status, 0, result.log)
+    for (const [name, fallback, methods] of cases) {
+      assert.deepEqual(requests('allow', prefix + name).map(request => request.method), allowHead ? methods : ['GET'], name)
+      const html = result.html[name]
+      assert.match(html, fallback ? /class="preview-iframe preview-desktop d-none"/ : /class="preview-iframe preview-desktop"/, name)
+      assert.match(html, fallback ? /class="preview-error"/ : /class="preview-error d-none"/, name)
+    }
+    assert.ok(result.log.includes(`URL '${pages.xfo.url}' cannot be embedded because it sets 'X-Frame-Options: DENY'`), result.log)
+    assert.ok(result.log.includes(`URL '${pages.csp.url}' cannot be embedded because its CSP directive 'frame-ancestors 'none''`), result.log)
+    assert.ok(result.log.includes(`GET for '${pages.missing.url}' returned no resource.`), result.log)
+    assert.ok(result.log.includes(`Request to '${pages.forbidden.url}' failed:`), result.log)
+    assert.doesNotMatch(result.log, /failed: <nil>/)
+  })
+}
 
 // A URL without a host is a page of this site: the build makes no request for
 // its headers and checks it against the frame-src of the site as its own origin.
