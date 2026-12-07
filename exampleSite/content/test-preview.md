@@ -325,11 +325,13 @@ fixtures:
         - title: View B
           url: https://example.org/b
     want:
-      - 'data-preview-tooltip data-bs-title="Caption of A" data-bs-placement="bottom">View A</button>'
+      - 'role="presentation" data-preview-tooltip-anchor data-bs-placement="bottom"><button'
+      - 'data-preview-tooltip data-bs-title="Caption of A">View A</button></span>'
     reject:
       - 'preview-caption'
     count:
-      'data-preview-tooltip': 1
+      'data-preview-tooltip-anchor ': 1
+      'data-preview-tooltip ': 1
   - case: items-heading-fallback
     block:
       _bookshop_name: preview

@@ -36,8 +36,8 @@
 {{- end -}}
 
 {{/* Inline partial — renders the item tabs, above the frame or in the title bar of a window. With
-     tooltip, the caption of an item, as plain text, is the tooltip title of its tab; the script
-     initializes a tooltip for every tab that has data-preview-tooltip. */}}
+     tooltip, the script attaches the plain-text caption to the tab’s wrapper. Bootstrap
+     allows one component instance per element, and the button owns the Tab instance. */}}
 {{- define "_partials/inline/preview-item-tabs.html" -}}
     {{- $id := .id -}}
     {{- $headed := .headed -}}
@@ -46,7 +46,15 @@
     <div class="nav nav-pills {{ if .bar }}preview-items preview-window-tabs{{ else }}justify-content-center mb-3 preview-items{{ end }}" role="tablist" aria-label="{{ T "previewViewSelection" }}">
         {{- range $n, $item := .items }}
             {{- $isActive := eq $n 0 }}
-                <button type="button" id="{{ $id }}-item-{{ $n }}-tab" class="nav-link{{ if $isActive }} active{{ end }}" data-bs-toggle="tab" data-bs-target="#{{ $id }}-item-{{ $n }}" data-preview-url="{{ $item.url }}" data-preview-open-url="{{ or (index $item "open-url") $item.url }}" role="tab" aria-selected="{{ if $isActive }}true{{ else }}false{{ end }}" aria-controls="{{ $id }}-{{ if $headed }}item-{{ $n }}{{ else }}items-panel{{ end }}"{{ if $tooltip }}{{ with $item.caption }}{{ with trim ($page.RenderString (dict "display" "inline") . | plainify | htmlUnescape) " \n\t" }} data-preview-tooltip data-bs-title="{{ . }}" data-bs-placement="bottom"{{ end }}{{ end }}{{ end }}>{{ $item.title }}</button>
+            {{- $caption := "" }}
+            {{- if $tooltip }}
+                {{- with $item.caption }}
+                    {{- $caption = trim ($page.RenderString (dict "display" "inline") . | plainify | htmlUnescape) " \n\t" }}
+                {{- end }}
+            {{- end }}
+            {{- if $caption }}<span class="d-flex" role="presentation" data-preview-tooltip-anchor data-bs-placement="bottom">{{ end -}}
+            <button type="button" id="{{ $id }}-item-{{ $n }}-tab" class="nav-link{{ if $isActive }} active{{ end }}" data-bs-toggle="tab" data-bs-target="#{{ $id }}-item-{{ $n }}" data-preview-url="{{ $item.url }}" data-preview-open-url="{{ or (index $item "open-url") $item.url }}" role="tab" aria-selected="{{ if $isActive }}true{{ else }}false{{ end }}" aria-controls="{{ $id }}-{{ if $headed }}item-{{ $n }}{{ else }}items-panel{{ end }}"{{ if $caption }} data-preview-tooltip data-bs-title="{{ $caption }}"{{ end }}>{{ $item.title }}</button>
+            {{- if $caption }}</span>{{ end -}}
         {{- end }}
         </div>
 {{- end -}}
