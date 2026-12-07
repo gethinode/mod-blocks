@@ -53,6 +53,7 @@ class FakeElement {
     return root.isDocument ? root : null
   }
   get isConnected () { return this.ownerDocument !== null }
+  get parentElement () { return this.parent }
 
   // An element node, which a MutationObserver record holds.
   get nodeType () { return 1 }
@@ -150,8 +151,8 @@ const rules = {
   '.preview-controls .btn-group .btn': el => el.attrs['data-bs-toggle'] === 'tab',
   'section.preview [data-preview-tooltip]': el => 'data-preview-tooltip' in el.attrs && !!el.closest('section.preview'),
   '[data-preview-tooltip]': el => 'data-preview-tooltip' in el.attrs,
-  'section.preview, .preview-content, .preview-window': el => ['preview', 'preview-content', 'preview-window'].some(name => el.classList.contains(name)),
-  'section.preview, .preview-content, .preview-window, hinode-preview-owner': el => ['preview', 'preview-content', 'preview-window'].some(name => el.classList.contains(name)),
+  'section.preview, .preview-content, .preview-window, [data-preview-tooltip]': el => el.hasAttribute('data-preview-tooltip') || ['preview', 'preview-content', 'preview-window'].some(name => el.classList.contains(name)),
+  'section.preview, .preview-content, .preview-window, [data-preview-tooltip], hinode-preview-owner': el => el.hasAttribute('data-preview-tooltip') || ['preview', 'preview-content', 'preview-window'].some(name => el.classList.contains(name)),
   '.preview-items [data-bs-toggle="tab"]': el => el.attrs['data-bs-toggle'] === 'tab' && !!el.parent.closest('.preview-items'),
   '.preview-error:not(.d-none)': el => el.classList.contains('preview-error') && !el.classList.contains('d-none'),
   '.preview-open, .preview-unavailable-link': el => el.classList.contains('preview-open') || el.classList.contains('preview-unavailable-link'),
@@ -1000,8 +1001,8 @@ test('with a ready message and click activation, a message before activation cha
 })
 
 // With caption-placement tooltip, every item tab with a caption carries data-preview-tooltip and
-// its caption in data-bs-title. The fake Tooltip records the tabs it was created for, once each,
-// as Bootstrap's getOrCreateInstance does, with the config of each, and the tabs it hid and
+// its caption in data-bs-title. The fake Tooltip records the anchors it was created for, once each,
+// as Bootstrap's getOrCreateInstance does, with the config of each, and the anchors it hid and
 // disposed. A disposed tooltip has no instance and no tip any more, as in Bootstrap. tip(el)
 // gives the tooltip of el a tip, the element Bootstrap shows; log records each event dispatched
 // on a tip and each dispose, in order, with the label of the element of the tooltip.
@@ -1026,20 +1027,29 @@ function fakeBootstrap () {
     },
     getInstance: el => instances.get(el) || null
   }
-  const tip = el => { instances.get(el).tip = { dispatchEvent: event => log.push([event.type, label(el)]) } }
+  const tip = el => {
+    instances.get(el).tip = { id: 'fake-tooltip', dispatchEvent: event => log.push([event.type, label(el)]) }
+  }
   return { bootstrap: { Tooltip }, instances, configs, hidden, disposed, log, tip }
+}
+function addCaption (tab, caption) {
+  tab.setAttribute('data-preview-tooltip', '')
+  tab.setAttribute('data-bs-title', caption)
+  const anchor = new FakeElement({ attrs: { 'data-preview-tooltip-anchor': '' } })
+  anchor.textContent = tab.textContent
+  tab.replaceWith(anchor)
+  anchor.append(tab)
+  return anchor
 }
 function tooltipPreview () {
   const preview = buildPreview({ devices: ['desktop'], active: 'desktop', controls: false, items: ITEMS })
-  preview.itemButtons[0].setAttribute('data-preview-tooltip', '')
-  preview.itemButtons[0].setAttribute('data-bs-title', 'Caption of A')
+  preview.captionAnchors = [addCaption(preview.itemButtons[0], 'Caption of A')]
   return preview
 }
 // The same, with a caption for the second item as well.
 function twoTooltipPreview () {
   const preview = tooltipPreview()
-  preview.itemButtons[1].setAttribute('data-preview-tooltip', '')
-  preview.itemButtons[1].setAttribute('data-bs-title', 'Caption of B')
+  preview.captionAnchors.push(addCaption(preview.itemButtons[1], 'Caption of B'))
   return preview
 }
 
@@ -1063,7 +1073,7 @@ test('caption tooltips: each item tab with data-preview-tooltip gets one Bootstr
   const preview = tooltipPreview()
   const fake = fakeBootstrap()
   const page = run(preview, 1280, { until: 'ready', globals: { bootstrap: fake.bootstrap } })
-  assert.deepEqual([...fake.instances.keys()], [preview.itemButtons[0]], 'only the captioned tab')
+  assert.deepEqual([...fake.instances.keys()], preview.captionAnchors, 'only the captioned tab')
   page.load()
   page.resize(1000)
   assert.equal(fake.instances.size, 1, 'later passes reuse the tooltip')
@@ -1087,25 +1097,25 @@ test('caption tooltips: a tooltip is created at window load when Bootstrap arriv
   assert.equal(preview.itemButtons[0].getAttribute('title'), 'Caption of A', 'until then, the caption is the native title')
   page.context.bootstrap = fake.bootstrap
   page.load()
-  assert.deepEqual([...fake.instances.keys()], [preview.itemButtons[0]])
+  assert.deepEqual([...fake.instances.keys()], preview.captionAnchors)
   assert.equal(preview.itemButtons[0].getAttribute('title'), null, 'the tooltip replaces the native title')
 })
 
-test('caption tooltips: Escape anywhere on the page hides every caption tooltip, another key or tooltip is left alone', () => {
+test('caption tooltips: Escape anywhere on the page hides the active caption tooltip', () => {
   const preview = twoTooltipPreview()
   const fake = fakeBootstrap()
   const page = run(preview, 1280, { globals: { bootstrap: fake.bootstrap } })
   // A tooltip of another element on the page keeps its own Escape handling.
   fake.bootstrap.Tooltip.getOrCreateInstance(preview.open)
+  const active = preview.captionAnchors[1]
+  fake.tip(active)
+  active.dispatch('inserted.bs.tooltip')
   preview.itemButtons[0].dispatch('keydown', { key: 'Enter' })
   page.document.dispatch('keydown', { key: 'Esc' })
   assert.deepEqual(fake.hidden, [])
   // Focus on an element that is no item tab, as with a tooltip that hover shows.
   preview.open.dispatch('keydown', { key: 'Escape' })
-  assert.deepEqual(fake.hidden, preview.itemButtons)
-  fake.hidden.length = 0
-  page.document.dispatch('keydown', { key: 'Escape' })
-  assert.deepEqual(fake.hidden, preview.itemButtons)
+  assert.deepEqual(fake.hidden, [active])
 })
 
 test('caption tooltips: Escape still reaches the other listeners of the page, with its default action', () => {
@@ -1119,8 +1129,11 @@ test('caption tooltips: Escape still reaches the other listeners of the page, wi
   page.document.addEventListener('keydown', listen('document capture'), true)
   preview.open.addEventListener('keydown', listen('element'))
   page.document.addEventListener('keydown', listen('document'))
+  const [active] = preview.captionAnchors
+  fake.tip(active)
+  active.dispatch('inserted.bs.tooltip')
   preview.open.dispatch('keydown', { key: 'Escape' })
-  assert.deepEqual(fake.hidden, [preview.itemButtons[0]])
+  assert.deepEqual(fake.hidden, [active])
   assert.deepEqual(heard, ['document capture default', 'element default', 'document default'])
 })
 
@@ -1136,7 +1149,7 @@ test('caption tooltips: a tab that leaves the page disposes its tooltip, a tab t
   assert.deepEqual(fake.disposed, [])
   detach(preview.section)
   mutations.deliver({ removedNodes: [{ nodeType: 3 }, preview.section] })
-  assert.deepEqual(fake.disposed, preview.itemButtons)
+  assert.deepEqual(fake.disposed, preview.captionAnchors)
   assert.equal(fake.bootstrap.Tooltip.getInstance(preview.open) !== null, true)
 })
 
@@ -1148,8 +1161,8 @@ test('caption tooltips: a tab taken out of the page by itself disposes its toolt
   const tab = preview.itemButtons[0]
   detach(tab)
   mutations.deliver({ removedNodes: [tab] })
-  assert.deepEqual(fake.disposed, [tab])
-  assert.equal(fake.bootstrap.Tooltip.getInstance(preview.itemButtons[1]) !== null, true)
+  assert.deepEqual(fake.disposed, [preview.captionAnchors[0]])
+  assert.equal(fake.bootstrap.Tooltip.getInstance(preview.captionAnchors[1]) !== null, true)
 })
 
 // Bootstrap runs the last step of a show or a hide of a tooltip on transitionend on its tip,
@@ -1159,7 +1172,7 @@ test('caption tooltips: a tab that leaves the page first finishes the transition
   const fake = fakeBootstrap()
   const mutations = fakeMutations()
   run(preview, 1280, { globals: { bootstrap: fake.bootstrap, MutationObserver: mutations.MutationObserver } })
-  preview.itemButtons.forEach(fake.tip)
+  preview.captionAnchors.forEach(fake.tip)
   detach(preview.section)
   mutations.deliver({ removedNodes: [preview.section] })
   assert.deepEqual(fake.log, [['transitionend', 'View A'], ['dispose', 'View A'], ['transitionend', 'View B'], ['dispose', 'View B']])
@@ -1170,13 +1183,13 @@ test('caption tooltips: a caption tooltip that shows again first finishes the tr
   const fake = fakeBootstrap()
   run(preview, 1280, { globals: { bootstrap: fake.bootstrap } })
   fake.bootstrap.Tooltip.getOrCreateInstance(preview.open)
-  ;[...preview.itemButtons, preview.open].forEach(fake.tip)
-  // Bootstrap triggers show.bs.tooltip on the tab before it replaces the tip. A listener of the
-  // page that stops the event at the tab does not keep the transition from ending.
+  ;[...preview.captionAnchors, preview.open].forEach(fake.tip)
+  // Bootstrap triggers show.bs.tooltip on the anchor before it replaces the tip. A listener of the
+  // page that stops the event at the anchor does not keep the transition from ending.
   preview.open.dispatch('show.bs.tooltip')
   assert.deepEqual(fake.log, [])
-  preview.itemButtons[1].addEventListener('show.bs.tooltip', event => event.stopPropagation())
-  preview.itemButtons[1].dispatch('show.bs.tooltip')
+  preview.captionAnchors[1].addEventListener('show.bs.tooltip', event => event.stopPropagation())
+  preview.captionAnchors[1].dispatch('show.bs.tooltip')
   assert.deepEqual(fake.log, [['transitionend', 'View B']])
 })
 

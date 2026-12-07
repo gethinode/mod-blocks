@@ -3994,6 +3994,39 @@ test('tabs-tooltip at 1280x800: no caption strip renders, and a caption shows as
 // The centre of item tab n of the page, for the pointer.
 const tabCentre = n => `(() => { const r = document.querySelectorAll('section.preview .preview-items [role="tab"]')[${n}].getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`
 
+test('tabs-tooltip: Bootstrap starts and switches tabs without console errors', { skip }, async () => {
+  const page = await openPage(browser.cdp, base, 'tabs-tooltip', 1280, { beforeScript: `
+    window.consoleErrors = []
+    const logError = console.error
+    console.error = (...args) => { consoleErrors.push(args.map(String).join(' ')); logError.apply(console, args) }
+  ` })
+  try {
+    await page.settle(['desktop'])
+    const state = await page.evaluate(`(() => {
+      const tabs = [...document.querySelectorAll('section.preview .preview-items [role="tab"]')]
+      tabs[1].click()
+      return { selected: tabs.map(tab => tab.getAttribute('aria-selected')), errors: window.consoleErrors }
+    })()`)
+    assert.deepEqual(state.selected, ['false', 'true'])
+    assert.deepEqual(state.errors, [])
+  } finally { await page.close() }
+})
+
+test('tabs-tooltip: moving the pointer to another tab replaces a caption while focus stays put', { skip }, async () => {
+  const page = await openPage(browser.cdp, base, 'tabs-tooltip', 1280, { height: 800 })
+  try {
+    await page.settle(['desktop'])
+    await page.evaluate(`document.querySelector('section.preview .preview-items [role="tab"]').focus()`)
+    await waitFor(async () => shownTips(await page.evaluate(TOOLTIP_STATE)).includes('Caption of a'), 'the focus tooltip')
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...(await page.evaluate(tabCentre(1))) })
+    await waitFor(async () => shownTips(await page.evaluate(TOOLTIP_STATE)).includes(CAPTION_B), 'the hover tooltip')
+    const state = await page.evaluate(TOOLTIP_STATE)
+    assert.equal(state.focused, 'View a')
+    assert.deepEqual(state.tips.map(tip => tip.text), [CAPTION_B], 'the focus tooltip is gone before the hover tooltip shows')
+    assert.deepEqual(state.described, [null, state.tips[0].id])
+  } finally { await page.close() }
+})
+
 test('tabs-tooltip at 1280x800: Escape hides a tooltip that hover shows while the focus is elsewhere, and leaves the focus there', { skip }, async () => {
   const page = await openPage(browser.cdp, base, 'tabs-tooltip', 1280, { height: 800 })
   try {
@@ -4068,7 +4101,7 @@ const ESCAPE = async page => {
 // is still running. Wait for the actual opacity transition too, since a reversal is shorter.
 async function hoverUntilShown (page) {
   await page.evaluate(`(() => { window.tooltipShown = new Promise(resolve => document.querySelectorAll('section.preview .preview-items [role="tab"]')[1]
-    .addEventListener('shown.bs.tooltip', () => resolve(true), { once: true })) })()`)
+    .parentElement.addEventListener('shown.bs.tooltip', () => resolve(true), { once: true })) })()`)
   await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', ...(await page.evaluate(tabCentre(1))) })
   assert.equal(await page.evaluate('Promise.race([window.tooltipShown, new Promise(resolve => setTimeout(() => resolve("timed out"), 5000))])'), true, 'the hover tooltip shows')
   await waitFor(() => page.evaluate(`(() => {
@@ -4076,6 +4109,26 @@ async function hoverUntilShown (page) {
     return !!tip && !tip.getAnimations().some(animation => animation.transitionProperty === 'opacity' && animation.playState !== 'finished')
   })()`), 'the tooltip fade-in to finish')
 }
+
+test('tabs-tooltip: switching captions removes a fading tooltip with a queued re-entry', { skip }, async () => {
+  const page = await openPage(browser.cdp, customFadeBase, 'tabs-tooltip', 1280, { height: 800, beforeScript: RECORD_ERRORS })
+  try {
+    await page.emulateMedia(WITH_FADE)
+    await page.settle(['desktop'])
+    await hoverUntilShown(page)
+    const captions = await page.evaluate(`(() => {
+      const tabs = [...document.querySelectorAll('section.preview .preview-items [role="tab"]')]
+      bootstrap.Tooltip.getInstance(tabs[1].parentElement).hide()
+      tabs[1].focus()
+      bootstrap.Tooltip.getInstance(tabs[0].parentElement).show()
+      tabs[1].blur()
+      return [...document.querySelectorAll('.tooltip')].map(tip => tip.textContent.trim())
+    })()`)
+    assert.deepEqual(captions, ['Caption of a'])
+    await sleep(CUSTOM_FADE_MS)
+    assert.deepEqual(await page.evaluate('pageErrors'), [])
+  } finally { await page.close() }
+})
 
 // Bootstrap ends the fade-out of a tooltip once the transition of the tooltip ends, or 5 ms
 // after its duration, with a step that throws when the tooltip was disposed before.
@@ -4116,7 +4169,7 @@ test('tabs-tooltip at 1280x800: a block removed after its tooltip shows again du
       const fade = parseFloat(getComputedStyle(tip).transitionDuration) * 1000
       let start
       window.removal = new Promise(resolve => {
-        tab.addEventListener('inserted.bs.tooltip', () => setTimeout(() => {
+        tab.parentElement.addEventListener('inserted.bs.tooltip', () => setTimeout(() => {
           const replaced = !tip.isConnected && !!document.querySelector('.tooltip.show')
           const early = performance.now() - start < fade
           tab.closest('section.preview').remove()

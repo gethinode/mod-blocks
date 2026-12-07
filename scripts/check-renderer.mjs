@@ -300,8 +300,8 @@ for (const [label, render] of [
     assert.equal(error, null)
     const html = squash(output)
     assert.doesNotMatch(html, /preview-caption/, 'no caption strip renders')
-    assert.match(html, /<button type="button" id="[^"]+-item-0-tab" class="nav-link active" data-bs-toggle="tab"[^>]* data-preview-tooltip data-bs-title="First view" data-bs-placement="bottom">View A<\/button>/)
-    assert.match(html, /<button type="button" id="[^"]+-item-1-tab" class="nav-link" data-bs-toggle="tab"[^>]* data-preview-tooltip data-bs-title="Second view" data-bs-placement="bottom">View B<\/button>/)
+    assert.match(html, /<span [^>]*data-preview-tooltip-anchor data-bs-placement="bottom"><button type="button" id="[^"]+-item-0-tab" class="nav-link active" data-bs-toggle="tab"[^>]* data-preview-tooltip data-bs-title="First view">View A<\/button><\/span>/)
+    assert.match(html, /<span [^>]*data-preview-tooltip-anchor data-bs-placement="bottom"><button type="button" id="[^"]+-item-1-tab" class="nav-link" data-bs-toggle="tab"[^>]* data-preview-tooltip data-bs-title="Second view">View B<\/button><\/span>/)
   })
 
   test(`preview: caption_placement tooltip also applies to tabs in the title bar, from ${label}`, () => {
@@ -322,9 +322,9 @@ test('preview: a tooltip caption is plain text, and an item without a caption ge
   const { error, output } = renderPreview({ caption_placement: 'tooltip', items })
   assert.equal(error, null)
   const html = squash(output)
-  assert.match(html, / data-bs-title="Fish &amp; chips here 2 &lt; 3" data-bs-placement="bottom">View A<\/button>/)
+  assert.match(html, / data-bs-title="Fish &amp; chips here 2 &lt; 3">View A<\/button>/)
   assert.match(html, /aria-controls="[^"]+">View B<\/button>/)
-  assert.equal(html.match(/data-preview-tooltip/g).length, 1)
+  assert.equal(html.match(/ data-preview-tooltip-anchor\b/g).length, 1)
 })
 
 test('preview: a block that shows its fallback has no item tabs, and keeps the caption strip with caption_placement tooltip', () => {

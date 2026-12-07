@@ -61,9 +61,8 @@
  * the section, with the index of the item in its detail. With
  * caption-placement tooltip, an item tab with a caption carries
  * data-preview-tooltip, and the script gives it a Bootstrap tooltip that shows
- * the caption on hover and on keyboard focus. Escape, wherever the focus is in
- * the page outside a frame, hides every caption tooltip that shows, whether
- * hover or focus showed it, and does not move the focus. The script disposes
+ * the caption on hover and on keyboard focus. Showing a caption dismisses the
+ * previous one. Escape in the parent page dismisses it without moving focus. The script disposes
  * the tooltip of a tab that leaves the page, and first runs the last step of a
  * show or a hide of the tooltip that still waits for its fade, as it does when
  * a caption tooltip shows again during its fade-out. Without the Bootstrap
@@ -805,77 +804,102 @@
     return typeof bootstrap !== 'undefined' && !!bootstrap.Tooltip
   }
 
-  /**
-   * With caption-placement tooltip, gives every item tab that carries
-   * data-preview-tooltip a Bootstrap tooltip, which shows its data-bs-title on
-   * hover and on keyboard focus. An item tab carries data-bs-toggle="tab", so
-   * a script that looks for data-bs-toggle="tooltip" does not pick it up. Runs
-   * on every discovery pass, as Bootstrap may load after this script, and
-   * creates a tooltip once per tab. Without the Bootstrap tooltip component,
-   * the tab gets its data-bs-title as a native title, so the caption is not
-   * lost; a later pass that creates the tooltip removes that title first.
-   */
-  function initCaptionTooltips () {
-    const loaded = tooltipsLoaded()
-    document.querySelectorAll('section.preview [data-preview-tooltip]').forEach(tab => {
-      if (!loaded) { tab.setAttribute('title', tab.getAttribute('data-bs-title')); return }
-      tab.removeAttribute('title')
-      bootstrap.Tooltip.getOrCreateInstance(tab)
-    })
+  const captionAnchors = new WeakMap()
+  let activeCaption = null
+
+  function initCaptionTooltip (tab, loaded) {
+    const anchor = tab.parentElement
+    const title = tab.getAttribute('data-bs-title')
+    if (!loaded || !anchor?.hasAttribute('data-preview-tooltip-anchor')) {
+      tab.setAttribute('title', title)
+      return
+    }
+    tab.removeAttribute('title')
+    // The button already owns a Bootstrap Tab. Hover and focus reach its wrapper.
+    bootstrap.Tooltip.getOrCreateInstance(anchor, { title })
+    captionAnchors.set(tab, anchor)
   }
 
-  /**
-   * Runs now the last step of a show or a hide of tooltip that waits on its
-   * tooltip element. Bootstrap runs that step on transitionend on the element,
-   * which a timer dispatches when the transition does not. Run once the tooltip
-   * has been disposed, the last step of a hide throws.
-   */
+  function initCaptionTooltips () {
+    const loaded = tooltipsLoaded()
+    document.querySelectorAll('section.preview [data-preview-tooltip]').forEach(tab => initCaptionTooltip(tab, loaded))
+  }
+
+  // Settle pending Bootstrap callbacks before the tooltip is replaced or disposed.
   function finishTooltipTransition (tooltip) {
     if (tooltip.tip) tooltip.tip.dispatchEvent(new Event('transitionend'))
   }
 
-  /**
-   * Disposes the caption tooltip of each item tab in node, or of node itself,
-   * that is no longer in the page, after it runs the last step of a show or a
-   * hide of the tooltip that still waits. Bootstrap appends a tooltip to the
-   * body, so one that shows when its tab is removed would stay. A tab that was
-   * moved, and so is in the page again, keeps its tooltip.
-   */
+  function clearCaptionDescription (anchor) {
+    if (activeCaption?.anchor !== anchor) return
+    const { tab, id } = activeCaption
+    activeCaption = null
+    const ids = (tab.getAttribute('aria-describedby') || '').split(/\s+/).filter(value => value && value !== id)
+    if (ids.length) tab.setAttribute('aria-describedby', ids.join(' '))
+    else tab.removeAttribute('aria-describedby')
+  }
+
   function disposeCaptionTooltips (node) {
     if (!tooltipsLoaded()) return
     const tabs = [...node.querySelectorAll('[data-preview-tooltip]')]
     if (node.matches('[data-preview-tooltip]')) tabs.push(node)
     tabs.forEach(tab => {
-      const tooltip = !tab.isConnected && bootstrap.Tooltip.getInstance(tab)
-      if (!tooltip) return
-      finishTooltipTransition(tooltip)
-      tooltip.dispose()
+      const anchor = captionAnchors.get(tab)
+      if (!anchor || (tab.isConnected && tab.parentElement === anchor)) return
+      const tooltip = bootstrap.Tooltip.getInstance(anchor)
+      if (tooltip) {
+        finishTooltipTransition(tooltip)
+        tooltip.dispose()
+      }
+      clearCaptionDescription(anchor)
+      captionAnchors.delete(tab)
     })
   }
 
-  // When a caption tooltip shows again during its fade-out, the last step of
-  // that hide runs first. Bootstrap then replaces the tooltip element, and the
-  // step, which waits on the old element, would otherwise run later, also once
-  // the tooltip has been disposed. The listener captures, so a listener that
-  // stops the event at the tab does not keep the step from running.
+  // Re-entry during fade-out replaces the tip. Finish the callback waiting on
+  // the old tip, even if a listener at the anchor stops the event from bubbling.
   document.addEventListener('show.bs.tooltip', event => {
-    const tab = event.target
-    if (!tooltipsLoaded() || !tab.hasAttribute || !tab.hasAttribute('data-preview-tooltip')) return
-    const tooltip = bootstrap.Tooltip.getInstance(tab)
+    if (!tooltipsLoaded() || !event.target.hasAttribute?.('data-preview-tooltip-anchor')) return
+    const tooltip = bootstrap.Tooltip.getInstance(event.target)
     if (tooltip) finishTooltipTransition(tooltip)
   }, true)
 
-  // Escape hides every caption tooltip that shows, by hover or by focus, so it
-  // can be dismissed without moving the pointer or the focus, which stays where
-  // it is. Bootstrap tooltips do not hide on Escape themselves. The listener
-  // captures, so an element that stops Escape from bubbling does not keep the
-  // tooltip open.
+  document.addEventListener('inserted.bs.tooltip', event => {
+    const anchor = event.target
+    if (!tooltipsLoaded() || !anchor.hasAttribute?.('data-preview-tooltip-anchor')) return
+    const tab = anchor.querySelector('[data-preview-tooltip]')
+    const tooltip = bootstrap.Tooltip.getInstance(anchor)
+    if (!tab || !tooltip) return
+
+    // Insertion runs before Bootstrap makes the new tip visible. Remove the
+    // old one immediately, including any fade-out already in progress.
+    const previous = activeCaption
+    if (previous && previous.anchor !== anchor) {
+      previous.tooltip.hide()
+      finishTooltipTransition(previous.tooltip)
+      // A new trigger during fade-out can keep Bootstrap from removing the tip.
+      // Dispose the old instance to also cancel its pending show.
+      if (previous.tooltip.tip) {
+        previous.tooltip.dispose()
+        if (previous.tab.isConnected) initCaptionTooltip(previous.tab, true)
+      }
+    }
+    if (previous) clearCaptionDescription(previous.anchor)
+
+    // Move Bootstrap's description to the focus target, keeping the wrapper
+    // presentational and preserving the button's other descriptions.
+    anchor.removeAttribute('aria-describedby')
+    const id = tooltip.tip.id
+    const describedBy = tab.getAttribute('aria-describedby')
+    tab.setAttribute('aria-describedby', describedBy ? `${describedBy} ${id}` : id)
+    activeCaption = { anchor, tab, id, tooltip }
+  }, true)
+
+  document.addEventListener('hidden.bs.tooltip', event => clearCaptionDescription(event.target), true)
+
+  // Escape works even when an element elsewhere handles the key itself.
   document.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || !tooltipsLoaded()) return
-    document.querySelectorAll('section.preview [data-preview-tooltip]').forEach(tab => {
-      const tooltip = bootstrap.Tooltip.getInstance(tab)
-      if (tooltip) tooltip.hide()
-    })
+    if (event.key === 'Escape') activeCaption?.tooltip.hide()
   }, true)
 
   function discoverPreviews () {
@@ -1211,7 +1235,7 @@
           disposeCaptionTooltips(node)
         }))
         const changed = records.some(record => [...record.addedNodes, ...record.removedNodes].some(node =>
-          node.nodeType === 1 && (node.matches(`section.preview, .preview-content, .preview-window, ${ownershipTag}`) || node.querySelector('section.preview, .preview-content, .preview-window'))))
+          node.nodeType === 1 && (node.matches(`section.preview, .preview-content, .preview-window, [data-preview-tooltip], ${ownershipTag}`) || node.querySelector('section.preview, .preview-content, .preview-window, [data-preview-tooltip]'))))
         if (changed) { discoverPreviews(); updatePreviewScale() }
       }).observe(document.body, { childList: true, subtree: true })
     }
