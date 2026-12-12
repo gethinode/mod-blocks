@@ -34,11 +34,14 @@
     source = "component-library/bookshop.scss"
     target = "assets/scss/bookshop.scss"
 
-  # Integrate bookshop component styles with Hinode styles pipeline
+  # Integrate bookshop component styles with Hinode styles pipeline. `**/*.scss`
+  # matches only files below a subdirectory, so the root-level theme.scss needs its
+  # own `*.scss` pattern: Hugo 0.172 applies the filter to single-file lookups too,
+  # and without it `@import "modules/bookshop/theme"` cannot be resolved.
   [[module.mounts]]
     source = "component-library"
     target = "assets/scss/modules/bookshop"
-    files = ["! bookshop.scss", "**/*.scss"]
+    files = ["! bookshop.scss", "*.scss", "**/*.scss"]
 
   # Expose block-specific structure files
   [[module.mounts]]
