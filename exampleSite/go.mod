@@ -10,7 +10,7 @@ require (
 	github.com/gethinode/mod-blocks/v2 v2.17.11 // indirect
 	github.com/gethinode/mod-bootstrap v1.5.2 // indirect
 	github.com/gethinode/mod-csp v1.0.21 // indirect
-	github.com/gethinode/mod-flexsearch/v5 v5.6.0 // indirect
+	github.com/gethinode/mod-flexsearch/v5 v5.6.1 // indirect
 	github.com/gethinode/mod-fontawesome/v6 v6.1.6 // indirect
 	github.com/gethinode/mod-google-analytics/v2 v2.0.9 // indirect
 	github.com/gethinode/mod-katex v1.1.9 // indirect
