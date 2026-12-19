@@ -146,6 +146,8 @@ github.com/gethinode/hinode/v3 v3.54.21 h1:Xh5WSoFSzi3BmaMuZC66ewuVXYdy5x4TMPxm6
 github.com/gethinode/hinode/v3 v3.54.21/go.mod h1:G/2qwM7cpfLR9R9QeqtgSkm7K40eomMQByUBScgN7ag=
 github.com/gethinode/hinode/v3 v3.57.1 h1:uQf8a6Urri670CsrO4k6+IpKIiZy1NXyFLEz1o87vss=
 github.com/gethinode/hinode/v3 v3.57.1/go.mod h1:xB1TyCByJpyC6J3v2DWskHu6maEAXQ6rRuBkOvaE3WM=
+github.com/gethinode/hinode/v3 v3.57.3 h1:L1dE/rvRPDOj2X221rLUDDxPavOrwzmH7sjc/rKxR7c=
+github.com/gethinode/hinode/v3 v3.57.3/go.mod h1:55kPR+vwvghm31Q9aqFpJwqwC6AF6hq2Lay8ZFzsXik=
 github.com/gethinode/mod-blocks/v2 v2.2.5 h1:8glKSX7OENSgbRAp+Bc1JL68Ix3DSWcHWh5dlsNrNsk=
 github.com/gethinode/mod-blocks/v2 v2.2.5/go.mod h1:1a4A2RrNSEoqgUjJoNPc2T+JtfPe0GvjHNrxjXauWCA=
 github.com/gethinode/mod-blocks/v2 v2.2.6 h1:gTrTTyUcFLjcjuqvr5Ex923F2E777vOzkbFJDzNaSz0=
@@ -258,6 +260,8 @@ github.com/gethinode/mod-flexsearch/v5 v5.6.0 h1:1wkWKNkxGoOqbpMPw4oaJW1rY+qBsGf
 github.com/gethinode/mod-flexsearch/v5 v5.6.0/go.mod h1:4X9g0INH6bvitQ7aL61ln2ubLZOqt9RjvqnstrKKiv0=
 github.com/gethinode/mod-flexsearch/v5 v5.6.1 h1:blR1dhmuZEpv9oXHj3waE7t3z3+tv3hMG8br8LjhgZg=
 github.com/gethinode/mod-flexsearch/v5 v5.6.1/go.mod h1:4X9g0INH6bvitQ7aL61ln2ubLZOqt9RjvqnstrKKiv0=
+github.com/gethinode/mod-flexsearch/v5 v5.6.2 h1:KcDyRDAmIAplkp0zKuqBRDLj1Ex4FZzU84GLAj39XRw=
+github.com/gethinode/mod-flexsearch/v5 v5.6.2/go.mod h1:4X9g0INH6bvitQ7aL61ln2ubLZOqt9RjvqnstrKKiv0=
 github.com/gethinode/mod-fontawesome/v6 v6.1.1 h1:k5Jy7nA+YfLZ9YqXH8hyaiw9wjAeOxNEUcnu6fynnJo=
 github.com/gethinode/mod-fontawesome/v6 v6.1.1/go.mod h1:875OBk5te+KBJmr0PdSkFcduYnsKCuHWfcaqChh9NGo=
 github.com/gethinode/mod-fontawesome/v6 v6.1.2 h1:zlxmKqYGpZeCxMMMfpZywKjuPj/XI4m8Ocea+YHoF74=
