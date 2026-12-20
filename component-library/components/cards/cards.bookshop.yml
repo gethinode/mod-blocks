@@ -37,6 +37,7 @@ blueprint:
       mode:
       content:
       link:
+      button:
   links:
     -
       title:

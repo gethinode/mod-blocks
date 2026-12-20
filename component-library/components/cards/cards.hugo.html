@@ -12,16 +12,42 @@
 {{/* Validate arguments */}}
 {{ $error := false }}
 {{ if not site.Params.env_bookshop_live }}
-	{{/* Exclude the injected block-dispatcher props from validation */}}
+	{{/* Keep existing element validation while checking the component-specific button field separately. */}}
 	{{ $props := dict }}
-	{{ range $k, $v := . }}{{ if not (in (slice "_page" "_embed") $k) }}{{ $props = merge $props (dict $k $v) }}{{ end }}{{ end }}
+	{{ $buttonErrors := slice }}
+	{{ range $k, $v := . }}
+		{{ if not (in (slice "_page" "_embed") $k) }}
+			{{ if and (eq $k "elements") (reflect.IsSlice $v) }}
+				{{ $elements := slice }}
+				{{ range $index, $element := $v }}
+					{{ if reflect.IsMap $element }}
+						{{ $validationElement := dict }}
+						{{ range $key, $value := $element }}
+							{{ if eq $key "button" }}
+								{{ if and (ne $value nil) (ne (printf "%T" $value) "bool") }}
+									{{ $buttonErrors = $buttonErrors | append (printf "[cards] argument 'elements[%d].button': expected type 'bool', got '%T' with value '%v'" $index $value $value) }}
+								{{ end }}
+							{{ else }}
+								{{ $validationElement = merge $validationElement (dict $key $value) }}
+							{{ end }}
+						{{ end }}
+						{{ $elements = $elements | append $validationElement }}
+					{{ else }}
+						{{ $elements = $elements | append $element }}
+					{{ end }}
+				{{ end }}
+				{{ $v = $elements }}
+			{{ end }}
+			{{ $props = merge $props (dict $k $v) }}
+		{{ end }}
+	{{ end }}
 	{{ $result := partial "utilities/Args.html" (dict "bookshop" "cards" "args" $props "strict" false) }}
-	{{ if or $result.err $result.warnmsg }}
+	{{ if or $result.err $result.warnmsg $buttonErrors }}
 		{{ partial (cond $result.err "utilities/LogErr.html" "utilities/LogWarn.html") (dict 
 			"partial" "component-library/components/cards/cards.hugo.html" 
 			"warnid"  "warn-invalid-arguments"
 			"msg"     "Invalid arguments"
-			"details" ($result.errmsg | append $result.warnmsg)
+			"details" ($result.errmsg | append $result.warnmsg | append $buttonErrors)
 			"file"    (or ._page page).File
 		)}}
 		{{ $error = $result.err }}
@@ -42,14 +68,15 @@
 	{{ $list := slice }}
 	{{ range .elements }}
 		<!-- TODO: check mode -->
+		{{ $button := cond (ne .button nil) .button (isset . "link") }}
 		{{ $element := dict 
 			"title"        .title
 			"description"  (.content | $page.RenderString)
 			"icon"         .icon
 			"thumbnail"    .image
 			"href"         .link
-			"button"       (isset . "link")
-			"button-label" .label
+			"button"       $button
+			"button-label" (cond $button .label "")
 		}}
 		{{- /* The Hinode card renders subtitle and highlight through RenderString, so pass the raw markdown */ -}}
 		{{- with .subtitle }}{{ $element = merge $element (dict "subtitle" .) }}{{ end -}}
