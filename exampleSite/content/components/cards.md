@@ -14,12 +14,20 @@ content_blocks:
       - title: People oriented
         icon: fas user-group
         content: People are at the heart of any organization.
+        link: /components/about/
+        label: About us
       - title: Value obsessed
         icon: fas heart
         content: We ensure your investments bring tangible value.
+        link: /components/articles/
+        label: Browse articles
+        button: false
       - title: Tech savvy
         icon: fas microchip
         content: We help you identify and utilize the right technology.
+        link: /components/team/
+        label: Meet the team
+        button:
     links:
       - title: All components
         url: /components/
