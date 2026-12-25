@@ -156,6 +156,8 @@ github.com/gethinode/hinode/v3 v3.58.0 h1:gmtVm7blojNRH2ZKYJiIToAuyMyIOMTSicxOEH
 github.com/gethinode/hinode/v3 v3.58.0/go.mod h1:JHIXhaLxqy0YWY9BUu+ewj/ZiubH917n1d9KnnAZjF0=
 github.com/gethinode/hinode/v3 v3.58.1 h1:MGDz1Zyk3UVfJQOvk7/bnEwtnTzG47llfJEZKA5p2M4=
 github.com/gethinode/hinode/v3 v3.58.1/go.mod h1:JHIXhaLxqy0YWY9BUu+ewj/ZiubH917n1d9KnnAZjF0=
+github.com/gethinode/hinode/v3 v3.58.2 h1:QjocIlyjd9VTmws6arGfchV/DyLchgGZSHokaZtn84Y=
+github.com/gethinode/hinode/v3 v3.58.2/go.mod h1:JHIXhaLxqy0YWY9BUu+ewj/ZiubH917n1d9KnnAZjF0=
 github.com/gethinode/mod-blocks/v2 v2.2.5 h1:8glKSX7OENSgbRAp+Bc1JL68Ix3DSWcHWh5dlsNrNsk=
 github.com/gethinode/mod-blocks/v2 v2.2.5/go.mod h1:1a4A2RrNSEoqgUjJoNPc2T+JtfPe0GvjHNrxjXauWCA=
 github.com/gethinode/mod-blocks/v2 v2.2.6 h1:gTrTTyUcFLjcjuqvr5Ex923F2E777vOzkbFJDzNaSz0=
