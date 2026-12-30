@@ -158,6 +158,8 @@ github.com/gethinode/hinode/v3 v3.58.1 h1:MGDz1Zyk3UVfJQOvk7/bnEwtnTzG47llfJEZKA
 github.com/gethinode/hinode/v3 v3.58.1/go.mod h1:JHIXhaLxqy0YWY9BUu+ewj/ZiubH917n1d9KnnAZjF0=
 github.com/gethinode/hinode/v3 v3.58.2 h1:QjocIlyjd9VTmws6arGfchV/DyLchgGZSHokaZtn84Y=
 github.com/gethinode/hinode/v3 v3.58.2/go.mod h1:JHIXhaLxqy0YWY9BUu+ewj/ZiubH917n1d9KnnAZjF0=
+github.com/gethinode/hinode/v3 v3.58.3 h1:7kwWy4IsBYIweSSByxkg2OSza4ufxUAnNL8EiVqMuao=
+github.com/gethinode/hinode/v3 v3.58.3/go.mod h1:qioiBRRAYMU7qtNOtrZFsPB9jhc8VGjoJDmrIJ6Fzpk=
 github.com/gethinode/mod-blocks/v2 v2.2.5 h1:8glKSX7OENSgbRAp+Bc1JL68Ix3DSWcHWh5dlsNrNsk=
 github.com/gethinode/mod-blocks/v2 v2.2.5/go.mod h1:1a4A2RrNSEoqgUjJoNPc2T+JtfPe0GvjHNrxjXauWCA=
 github.com/gethinode/mod-blocks/v2 v2.2.6 h1:gTrTTyUcFLjcjuqvr5Ex923F2E777vOzkbFJDzNaSz0=
@@ -428,6 +430,8 @@ github.com/gethinode/mod-utils/v6 v6.19.3 h1:kS2HOLC4lh5Pp09xOf8AxkydlKYU6P9EMPS
 github.com/gethinode/mod-utils/v6 v6.19.3/go.mod h1:E5tO9w3VKaidJpu1nI8zAKmh0bddFHOIIQnudAaXQTs=
 github.com/gethinode/mod-utils/v6 v6.20.0 h1:ecyQwYRiQ+zebY2A2qHFsIxarzACZRtaB7TcuCEXUNo=
 github.com/gethinode/mod-utils/v6 v6.20.0/go.mod h1:E5tO9w3VKaidJpu1nI8zAKmh0bddFHOIIQnudAaXQTs=
+github.com/gethinode/mod-utils/v6 v6.20.1 h1:X9cxO10hfYbmpBYLfYPPxN7K4OpYQAqsl9j44fNrJZU=
+github.com/gethinode/mod-utils/v6 v6.20.1/go.mod h1:E5tO9w3VKaidJpu1nI8zAKmh0bddFHOIIQnudAaXQTs=
 github.com/nextapps-de/flexsearch v0.0.0-20260529083235-f7ed963096a0 h1:QDKcU3q39lFGzdVwM6kgCGnW3ibbMfYIi0Rwl62iJpo=
 github.com/nextapps-de/flexsearch v0.0.0-20260529083235-f7ed963096a0/go.mod h1:5GdMfPAXzbA2gXBqTjC6l27kioSYzHlqDMh0+wyx7sU=
 github.com/twbs/bootstrap v5.3.8+incompatible h1:eK1fsXP7R/FWFt+sSNmmvUH9usPocf240nWVw7Dh02o=
